@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Business;
 use App\Models\CaseStudyQuestion;
 use App\Models\CaseStudyQuestionOption;
 use Illuminate\Http\Request;
@@ -10,20 +11,35 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class CaseStudyQuestionController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $questions = CaseStudyQuestion::with('options')->orderBy('section_name')->paginate(20);
-        return view('admin.case_study_questions.index', compact('questions'));
+        $query = CaseStudyQuestion::with(['options', 'business'])->orderBy('section_name');
+
+        if ($request->filled('business_id')) {
+            if ($request->business_id === 'global') {
+                $query->whereNull('business_id');
+            } else {
+                $query->where('business_id', $request->business_id);
+            }
+        }
+
+        $questions = $query->paginate(20)->withQueryString();
+        $businesses = Business::orderBy('name')->get();
+        $selectedBusiness = $request->query('business_id');
+
+        return view('admin.case_study_questions.index', compact('questions', 'businesses', 'selectedBusiness'));
     }
 
     public function create()
     {
-        return view('admin.case_study_questions.create');
+        $businesses = Business::orderBy('name')->get();
+        return view('admin.case_study_questions.create', compact('businesses'));
     }
 
     public function store(Request $request)
     {
         $request->validate([
+            'business_id' => 'nullable|exists:businesses,id',
             'section_name_en' => 'required|string|max:255',
             'section_name_fr' => 'required|string|max:255',
             'question_en' => 'required|string',
@@ -35,6 +51,7 @@ class CaseStudyQuestionController extends Controller
         ]);
 
         $question = CaseStudyQuestion::create([
+            'business_id' => $request->filled('business_id') ? $request->business_id : null,
             'section_name' => $request->section_name_en,
             'section_name_en' => $request->section_name_en,
             'section_name_fr' => $request->section_name_fr,
@@ -50,20 +67,22 @@ class CaseStudyQuestionController extends Controller
             ]);
         }
 
-        logAdminActivity('Case Study', 'Add', $question->id, "Added new case study question in section: {$request->section_name_en}", $request->all());
+        logAdminActivity('Business Policies', 'Add', $question->id, "Added new policy question in section: {$request->section_name_en}", $request->all());
 
         return redirect()->route('admin.case_study_questions.index')->with('success', 'Question created successfully.');
     }
 
     public function edit(CaseStudyQuestion $question)
     {
-        $question->load('options');
-        return view('admin.case_study_questions.edit', compact('question'));
+        $question->load(['options', 'business']);
+        $businesses = Business::orderBy('name')->get();
+        return view('admin.case_study_questions.edit', compact('question', 'businesses'));
     }
 
     public function update(Request $request, CaseStudyQuestion $question)
     {
         $request->validate([
+            'business_id' => 'nullable|exists:businesses,id',
             'section_name_en' => 'required|string|max:255',
             'section_name_fr' => 'required|string|max:255',
             'question_en' => 'required|string',
@@ -75,6 +94,7 @@ class CaseStudyQuestionController extends Controller
         ]);
 
         $question->update([
+            'business_id' => $request->filled('business_id') ? $request->business_id : null,
             'section_name' => $request->section_name_en,
             'section_name_en' => $request->section_name_en,
             'section_name_fr' => $request->section_name_fr,
@@ -92,7 +112,7 @@ class CaseStudyQuestionController extends Controller
             ]);
         }
 
-        logAdminActivity('Case Study', 'Update', $question->id, "Updated case study question in section: {$request->section_name_en}", $request->all());
+        logAdminActivity('Business Policies', 'Update', $question->id, "Updated policy question in section: {$request->section_name_en}", $request->all());
 
         return redirect()->route('admin.case_study_questions.index')->with('success', 'Question updated successfully.');
     }
@@ -102,7 +122,7 @@ class CaseStudyQuestionController extends Controller
         $id = $question->id;
         $section = $question->section_name_en ?: $question->section_name;
         $question->delete();
-        logAdminActivity('Case Study', 'Delete', $id, "Deleted case study question from section: $section");
+        logAdminActivity('Business Policies', 'Delete', $id, "Deleted policy question from section: $section");
         return redirect()->route('admin.case_study_questions.index')->with('success', 'Question deleted successfully.');
     }
 
@@ -110,9 +130,11 @@ class CaseStudyQuestionController extends Controller
     {
         $request->validate([
             'file' => 'required|mimes:xlsx,xls,csv|max:10240',
+            'business_id' => 'nullable|exists:businesses,id',
         ]);
 
         $file = $request->file('file');
+        $businessId = $request->filled('business_id') ? $request->business_id : null;
         
         try {
             $spreadsheet = IOFactory::load($file->getPathname());
@@ -126,6 +148,7 @@ class CaseStudyQuestionController extends Controller
                 if (empty($row[0])) continue; // skip if section name is empty
 
                 $question = CaseStudyQuestion::create([
+                    'business_id' => $businessId,
                     'section_name' => $row[0],
                     'section_name_en' => $row[0],
                     'section_name_fr' => $row[0],
@@ -170,7 +193,7 @@ class CaseStudyQuestionController extends Controller
                 }
             }
 
-            logAdminActivity('Case Study', 'Import', null, "Imported case study questions from file: " . $file->getClientOriginalName());
+            logAdminActivity('Business Policies', 'Import', null, "Imported policy questions from file: " . $file->getClientOriginalName());
 
             return redirect()->route('admin.case_study_questions.index')->with('success', 'Import successful!');
         } catch (\Exception $e) {
