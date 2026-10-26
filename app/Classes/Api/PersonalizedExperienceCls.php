@@ -50,10 +50,11 @@ class PersonalizedExperienceCls
                     'subtitle' => $section->subtitle,
                     'header' => $section->header,
                     'order' => $section->order,
+                    'is_bank_custom' => !is_null($section->business_id),
                     'questions' => [],
                 ];
 
-                $questions = $this->QuestionRep->GetActiveQuestionsBySection($section->id);
+                $questions = $this->QuestionRep->GetActiveQuestionsBySection($section->id, $businessId);
 
                 foreach ($questions as $question) {
                     $questionData = [
@@ -64,6 +65,7 @@ class PersonalizedExperienceCls
                         'is_required' => $question->is_required,
                         'settings' => $question->settings,
                         'order' => $question->order,
+                        'is_bank_custom' => !is_null($question->business_id),
                         'options' => [],
                     ];
 
@@ -285,7 +287,7 @@ class PersonalizedExperienceCls
 
             foreach ($sections as $section) {
                 $totalQuestions += $this->QuestionRep
-                    ->GetActiveQuestionsBySection($section->id)
+                    ->GetActiveQuestionsBySection($section->id, $businessId)
                     ->count();
             }
 

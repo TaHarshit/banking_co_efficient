@@ -49,10 +49,25 @@
                     NotifMsg('{{ __('messages.score_updated_successfully') }}', 'success', '{{ __('messages.success') }}');
                     // Update totals
                     document.getElementById('total_score').textContent = data.exam.total_score;
-                    document.getElementById('percentage').textContent = parseFloat(data.exam.percentage).toFixed(
-                        1) + '%';
+                    document.getElementById('percentage').textContent = parseFloat(data.exam.percentage).toFixed(1) + '%';
                     if (document.getElementById('score_scale_5') && data.exam.score_scale_5 !== undefined) {
                         document.getElementById('score_scale_5').textContent = parseFloat(data.exam.score_scale_5).toFixed(2);
+                    }
+                    if (document.getElementById('standard_score') && data.exam.standard_score !== undefined) {
+                        document.getElementById('standard_score').textContent = data.exam.standard_score;
+                        document.getElementById('standard_percentage').textContent = parseFloat(data.exam.standard_percentage).toFixed(1) + '%';
+                        if (document.getElementById('standard_scale_5') && data.exam.standard_score_scale_5 !== undefined) {
+                            document.getElementById('standard_scale_5').textContent = parseFloat(data.exam.standard_score_scale_5).toFixed(2);
+                        }
+                    }
+                    if (document.getElementById('bank_score') && data.exam.bank_score !== undefined && data.exam.bank_score !== null) {
+                        document.getElementById('bank_score').textContent = data.exam.bank_score;
+                        if (document.getElementById('bank_percentage')) {
+                            document.getElementById('bank_percentage').textContent = parseFloat(data.exam.bank_percentage).toFixed(1) + '%';
+                        }
+                        if (document.getElementById('bank_scale_5') && data.exam.bank_score_scale_5 !== undefined) {
+                            document.getElementById('bank_scale_5').textContent = parseFloat(data.exam.bank_score_scale_5).toFixed(2);
+                        }
                     }
                     document.getElementById('exam_status').textContent = data.exam.status.charAt(0).toUpperCase() +
                         data.exam.status.slice(1);
@@ -115,25 +130,38 @@
                                     <td>{{ $exam->completed_at ? $exam->completed_at->format('d M Y H:i') : 'N/A' }}</td>
                                 </tr>
                                 <tr>
-                                    <th>{{ __('messages.score') ?? 'Score' }}</th>
-                                    <td><span id="total_score">{{ $exam->total_score }}</span> / {{ $exam->max_score }}
+                                    <th>{{ __('messages.standard_score') }}</th>
+                                    <td>
+                                        <strong><span id="standard_score">{{ $exam->standard_score ?? 0 }}</span> / {{ $exam->standard_max_score ?? 0 }}</strong>
+                                        <span id="standard_percentage"
+                                            class="badge {{ ($exam->standard_percentage ?? 0) >= 70 ? 'bg-success' : (($exam->standard_percentage ?? 0) >= 40 ? 'bg-warning' : 'bg-danger') }} ms-1">
+                                            {{ number_format($exam->standard_percentage ?? 0, 1) }}%
+                                        </span>
+                                        <small class="text-muted d-block">1-5 Scale: <span id="standard_scale_5">{{ number_format($exam->standard_score_scale_5, 2) }}</span> / 5.0</small>
                                     </td>
                                 </tr>
-                                <tr>
-                                    <th>{{ __('messages.percentage') ?? 'Percentage' }}</th>
+                                @if($exam->has_bank_questions)
+                                <tr id="row_bank_score">
+                                    <th>{{ __('messages.bank_score') }}</th>
                                     <td>
+                                        <strong><span id="bank_score">{{ $exam->bank_score ?? 0 }}</span> / {{ $exam->bank_max_score ?? 0 }}</strong>
+                                        <span id="bank_percentage"
+                                            class="badge {{ ($exam->bank_percentage ?? 0) >= 70 ? 'bg-success' : (($exam->bank_percentage ?? 0) >= 40 ? 'bg-warning' : 'bg-danger') }} ms-1">
+                                            {{ number_format($exam->bank_percentage ?? 0, 1) }}%
+                                        </span>
+                                        <small class="text-muted d-block">1-5 Scale: <span id="bank_scale_5">{{ number_format($exam->bank_score_scale_5, 2) }}</span> / 5.0</small>
+                                    </td>
+                                </tr>
+                                @endif
+                                <tr class="table-light">
+                                    <th>{{ __('messages.total_combined_score') }}</th>
+                                    <td>
+                                        <strong><span id="total_score">{{ $exam->total_score }}</span> / {{ $exam->max_score }}</strong>
                                         <span id="percentage"
-                                            class="badge {{ $exam->percentage >= 70 ? 'bg-success' : ($exam->percentage >= 40 ? 'bg-warning' : 'bg-danger') }}">
+                                            class="badge {{ $exam->percentage >= 70 ? 'bg-success' : ($exam->percentage >= 40 ? 'bg-warning' : 'bg-danger') }} ms-1">
                                             {{ number_format($exam->percentage, 1) }}%
                                         </span>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th>{{ __('messages.score_1_5_scale') }}</th>
-                                    <td>
-                                        <span id="score_scale_5" class="fw-bold text-primary">
-                                            {{ number_format($exam->score_scale_5, 2) }}
-                                        </span> / 5.0
+                                        <small class="text-muted d-block">1-5 Scale: <span id="score_scale_5">{{ number_format($exam->score_scale_5, 2) }}</span> / 5.0</small>
                                     </td>
                                 </tr>
                                 <tr>
@@ -161,7 +189,14 @@
                                         <tbody>
                                             @foreach($exam->section_scores as $sec)
                                                 <tr>
-                                                    <td><strong>{{ $sec['section_title'] }}</strong></td>
+                                                    <td>
+                                                        <strong>{{ $sec['section_title'] }}</strong>
+                                                        @if(!empty($sec['is_bank_custom']))
+                                                            <span class="badge bg-primary ms-1"><i class="bi bi-bank"></i> {{ __('messages.bank_custom') }}</span>
+                                                        @else
+                                                            <span class="badge bg-light text-dark border ms-1"><i class="bi bi-shield-check text-primary"></i> {{ __('messages.standard_benchmark') }}</span>
+                                                        @endif
+                                                    </td>
                                                     <td>{{ $sec['total_score'] }} / {{ $sec['max_score'] }}</td>
                                                     <td>
                                                         <span class="badge {{ $sec['percentage'] >= 70 ? 'bg-success' : ($sec['percentage'] >= 40 ? 'bg-warning' : 'bg-danger') }}">
@@ -186,10 +221,18 @@
                             @foreach ($exam->answers as $index => $answer)
                                 <div class="question-card card">
                                     <div class="card-header d-flex justify-content-between align-items-center">
-                                        <span><strong>Q{{ $index + 1 }}:</strong>
-                                            {{ $answer->question->question_text }}</span>
-                                        <span
-                                            class="badge bg-secondary">{{ ucfirst(str_replace('_', ' ', $answer->question->question_type)) }}</span>
+                                        <div>
+                                            <strong>Q{{ $index + 1 }}:</strong>
+                                            {{ $answer->question->question_text }}
+                                        </div>
+                                        <div class="d-flex align-items-center gap-1">
+                                            @if(is_null(optional($answer->question)->business_id))
+                                                <span class="badge bg-light text-dark border"><i class="bi bi-shield-check text-primary"></i> {{ __('messages.standard_benchmark') }}</span>
+                                            @else
+                                                <span class="badge bg-primary"><i class="bi bi-bank"></i> {{ __('messages.bank_custom') }}</span>
+                                            @endif
+                                            <span class="badge bg-secondary">{{ ucfirst(str_replace('_', ' ', $answer->question->question_type)) }}</span>
+                                        </div>
                                     </div>
                                     <div class="card-body">
                                         @if ($answer->question->question_type == 'open_text')

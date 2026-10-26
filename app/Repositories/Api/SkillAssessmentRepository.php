@@ -41,7 +41,7 @@ class SkillAssessmentRepository extends BaseRepository
      */
     public function getActiveSectionsWithQuestionsForTemplate(int $examTemplateId, ?int $businessId = null): Collection
     {
-        // First get the template to check ownership
+        // First get the template to check existence
         $template = SkillAssessmentExamTemplate::where('id', $examTemplateId)
             ->where('is_active', true)
             ->first();
@@ -50,16 +50,26 @@ class SkillAssessmentRepository extends BaseRepository
             return new \Illuminate\Database\Eloquent\Collection();
         }
 
-        // Define the target business ID based on the template's ownership
-        $targetBusinessId = $template->business_id;
+        // Target business scope: if template belongs to a bank, that takes precedence; otherwise combine standard + user's bank
+        $effectiveBusinessId = $template->business_id ?: $businessId;
 
         return SkillAssessmentSection::where('is_active', true)
             ->where('skill_assessment_exam_template_id', $examTemplateId)
-            ->where('business_id', $targetBusinessId) // match the template's business layer
+            ->where(function ($query) use ($effectiveBusinessId) {
+                $query->whereNull('business_id');
+                if ($effectiveBusinessId) {
+                    $query->orWhere('business_id', $effectiveBusinessId);
+                }
+            })
             ->orderBy('order')
-            ->with(['questions' => function ($query) use ($targetBusinessId) {
+            ->with(['questions' => function ($query) use ($effectiveBusinessId) {
                 $query->where('is_active', true)
-                    ->where('business_id', $targetBusinessId)
+                    ->where(function ($q) use ($effectiveBusinessId) {
+                        $q->whereNull('business_id');
+                        if ($effectiveBusinessId) {
+                            $q->orWhere('business_id', $effectiveBusinessId);
+                        }
+                    })
                     ->orderBy('order')
                     ->with(['options' => function ($q) {
                         $q->where('is_active', true)->orderBy('order');

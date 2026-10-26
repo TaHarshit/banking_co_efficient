@@ -25,13 +25,19 @@ class QuestionRepository extends BaseRepository
     }
 
     /**
-     * Get all active questions for a section
+     * Get all active questions for a section (combining standard + bank-specific questions)
      */
-    public function GetActiveQuestionsBySection($sectionId)
+    public function GetActiveQuestionsBySection($sectionId, $businessId = null)
     {
         return $this->model
             ->where('section_id', $sectionId)
             ->where('is_active', true)
+            ->where(function ($query) use ($businessId) {
+                $query->whereNull('business_id');
+                if ($businessId) {
+                    $query->orWhere('business_id', $businessId);
+                }
+            })
             ->orderBy('order')
             ->get();
     }

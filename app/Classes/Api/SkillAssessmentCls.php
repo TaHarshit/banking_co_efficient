@@ -90,7 +90,31 @@ class SkillAssessmentCls
             ], 404);
         }
 
-        $sectionBusinessId = $examTemplate->business_id;
+        $effectiveBusinessId = $examTemplate->business_id ?: $businessId;
+
+        $sectionsLoader = function ($query) use ($effectiveBusinessId) {
+            $query->where('is_active', true)
+                ->where(function ($q) use ($effectiveBusinessId) {
+                    $q->whereNull('business_id');
+                    if ($effectiveBusinessId) {
+                        $q->orWhere('business_id', $effectiveBusinessId);
+                    }
+                })
+                ->orderBy('order')
+                ->with(['questions' => function ($q) use ($effectiveBusinessId) {
+                    $q->where('is_active', true)
+                        ->where(function ($qInner) use ($effectiveBusinessId) {
+                            $qInner->whereNull('business_id');
+                            if ($effectiveBusinessId) {
+                                $qInner->orWhere('business_id', $effectiveBusinessId);
+                            }
+                        })
+                        ->orderBy('order')
+                        ->with(['options' => function ($opt) {
+                            $opt->where('is_active', true)->orderBy('order');
+                        }]);
+                }]);
+        };
 
         // Check if user has an in-progress exam for this template
         $existingExam = SkillAssessmentExam::where('user_id', Auth::id())
@@ -104,24 +128,7 @@ class SkillAssessmentCls
                 'message' => 'Continuing existing exam',
                 'data' => [
                     'exam' => $existingExam,
-                    'exam_template' => $examTemplate->load(['sections' => function ($query) use ($sectionBusinessId) {
-                        $query->where('is_active', true)
-                            ->orderBy('order')
-                            ->with(['questions' => function ($q) use ($sectionBusinessId) {
-                                $q->where('is_active', true)
-                                    ->where(function ($qInner) use ($sectionBusinessId) {
-                                        if ($sectionBusinessId) {
-                                            $qInner->where('business_id', $sectionBusinessId);
-                                        } else {
-                                            $qInner->whereNull('business_id');
-                                        }
-                                    })
-                                    ->orderBy('order')
-                                    ->with(['options' => function ($opt) {
-                                        $opt->where('is_active', true)->orderBy('order');
-                                    }]);
-                            }]);
-                    }]),
+                    'exam_template' => $examTemplate->load(['sections' => $sectionsLoader]),
                 ],
             ]);
         }
@@ -139,24 +146,7 @@ class SkillAssessmentCls
             'message' => 'Exam started successfully',
             'data' => [
                 'exam' => $exam,
-                'exam_template' => $examTemplate->load(['sections' => function ($query) use ($sectionBusinessId) {
-                    $query->where('is_active', true)
-                        ->orderBy('order')
-                        ->with(['questions' => function ($q) use ($sectionBusinessId) {
-                            $q->where('is_active', true)
-                                ->where(function ($qInner) use ($sectionBusinessId) {
-                                    if ($sectionBusinessId) {
-                                        $qInner->where('business_id', $sectionBusinessId);
-                                    } else {
-                                        $qInner->whereNull('business_id');
-                                    }
-                                })
-                                ->orderBy('order')
-                                ->with(['options' => function ($opt) {
-                                    $opt->where('is_active', true)->orderBy('order');
-                                }]);
-                        }]);
-                }]),
+                'exam_template' => $examTemplate->load(['sections' => $sectionsLoader]),
             ],
         ]);
     }
@@ -219,6 +209,15 @@ class SkillAssessmentCls
                 'percentage' => $freshExam->percentage,
                 'score_scale_5' => $freshExam->score_scale_5,
                 'average_score_5' => $freshExam->average_score_5,
+                'standard_score' => $freshExam->standard_score,
+                'standard_max_score' => $freshExam->standard_max_score,
+                'standard_percentage' => $freshExam->standard_percentage,
+                'standard_score_scale_5' => $freshExam->standard_score_scale_5,
+                'bank_score' => $freshExam->bank_score,
+                'bank_max_score' => $freshExam->bank_max_score,
+                'bank_percentage' => $freshExam->bank_percentage,
+                'bank_score_scale_5' => $freshExam->bank_score_scale_5,
+                'has_bank_questions' => $freshExam->has_bank_questions,
                 'section_scores' => $freshExam->section_scores,
             ],
         ]);
@@ -251,6 +250,15 @@ class SkillAssessmentCls
                 'percentage' => $exam->percentage,
                 'score_scale_5' => $exam->score_scale_5,
                 'average_score_5' => $exam->average_score_5,
+                'standard_score' => $exam->standard_score,
+                'standard_max_score' => $exam->standard_max_score,
+                'standard_percentage' => $exam->standard_percentage,
+                'standard_score_scale_5' => $exam->standard_score_scale_5,
+                'bank_score' => $exam->bank_score,
+                'bank_max_score' => $exam->bank_max_score,
+                'bank_percentage' => $exam->bank_percentage,
+                'bank_score_scale_5' => $exam->bank_score_scale_5,
+                'has_bank_questions' => $exam->has_bank_questions,
                 'section_scores' => $exam->section_scores,
                 'status' => $exam->status,
             ],
@@ -317,6 +325,15 @@ class SkillAssessmentCls
                     'percentage' => $exam->percentage,
                     'score_scale_5' => $exam->score_scale_5,
                     'average_score_5' => $exam->average_score_5,
+                    'standard_score' => $exam->standard_score,
+                    'standard_max_score' => $exam->standard_max_score,
+                    'standard_percentage' => $exam->standard_percentage,
+                    'standard_score_scale_5' => $exam->standard_score_scale_5,
+                    'bank_score' => $exam->bank_score,
+                    'bank_max_score' => $exam->bank_max_score,
+                    'bank_percentage' => $exam->bank_percentage,
+                    'bank_score_scale_5' => $exam->bank_score_scale_5,
+                    'has_bank_questions' => $exam->has_bank_questions,
                     'status' => $exam->status,
                     'started_at' => $exam->started_at,
                     'completed_at' => $exam->completed_at,

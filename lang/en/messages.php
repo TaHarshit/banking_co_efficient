@@ -204,6 +204,11 @@ return [
     'contact_email' => 'Support / Inquiries Email',
     'contact_email_hint' => 'Optional. Inquiries from bank users will be routed here. Defaults to your business email if left empty.',
     'save_changes' => 'Save Changes',
+    'standard_score' => 'Standard Benchmark Score',
+    'bank_score' => 'Bank-Specific Score',
+    'total_combined_score' => 'Overall Combined Score',
+    'standard_benchmark' => 'Standard Benchmark',
+    'bank_custom' => 'Bank Custom',
 
     // ===========================================
     // Setup Password

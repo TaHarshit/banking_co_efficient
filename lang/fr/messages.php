@@ -204,6 +204,11 @@ return [
     'contact_email' => 'Email d\'assistance / de contact',
     'contact_email_hint' => 'Optionnel. Les demandes des utilisateurs de la banque seront acheminées ici. Par défaut, votre adresse e-mail professionnelle.',
     'save_changes' => 'Enregistrer les modifications',
+    'standard_score' => 'Score de référence standard',
+    'bank_score' => 'Score spécifique à la banque',
+    'total_combined_score' => 'Score global combiné',
+    'standard_benchmark' => 'Référence standard',
+    'bank_custom' => 'Spécifique à la banque',
 
     // ===========================================
     // Configuration du mot de passe

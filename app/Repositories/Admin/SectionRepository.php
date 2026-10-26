@@ -132,34 +132,28 @@ class SectionRepository extends BaseRepository
     }
 
     /**
-     * Get active sections for a specific business
-     * Returns business-specific sections if available with active questions, otherwise falls back to admin sections
+     * Get active sections for a specific business (combining standard + bank-specific sections)
+     * Following Inherit + Extend architecture: standard NegoMaster sections are always included,
+     * extended with bank-specific additions if businessId is provided.
      */
     public function GetActiveSectionsByBusiness($businessId = null)
     {
-        if ($businessId) {
-            // Check if business has any active sections that contain active questions
-            $businessSections = $this->model
-                ->where('business_id', $businessId)
-                ->where('is_active', true)
-                ->whereHas('questions', function ($q) {
-                    $q->where('is_active', true);
-                })
-                ->orderBy('order')
-                ->get();
-
-            // If business has sections with questions, return them
-            if ($businessSections->count() > 0) {
-                return $businessSections;
-            }
-        }
-
-        // Fallback to admin sections (where business_id is null) that have active questions
         return $this->model
-            ->whereNull('business_id')
+            ->where(function ($query) use ($businessId) {
+                $query->whereNull('business_id');
+                if ($businessId) {
+                    $query->orWhere('business_id', $businessId);
+                }
+            })
             ->where('is_active', true)
-            ->whereHas('questions', function ($q) {
-                $q->where('is_active', true);
+            ->whereHas('questions', function ($q) use ($businessId) {
+                $q->where('is_active', true)
+                  ->where(function ($sub) use ($businessId) {
+                      $sub->whereNull('business_id');
+                      if ($businessId) {
+                          $sub->orWhere('business_id', $businessId);
+                      }
+                  });
             })
             ->orderBy('order')
             ->get();

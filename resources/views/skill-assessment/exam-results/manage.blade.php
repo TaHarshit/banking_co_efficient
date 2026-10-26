@@ -145,7 +145,7 @@
                                                     <th>{{ __('messages.user') ?? 'User' }}</th>
                                                     <th>{{ __('messages.exams') ?? 'Exam' }}</th>
                                                     <th>{{ __('messages.score') ?? 'Score' }}</th>
-                                                    <th>{{ __('messages.percentage') ?? 'Percentage' }}</th>
+                                                    <th>{{ __('messages.dual_scoring') }}</th>
                                                     <th>{{ __('messages.status') ?? 'Status' }}</th>
                                                     <th>{{ __('messages.submitted_at') ?? 'Submitted At' }}</th>
                                                     <th>{{ __('messages.action') ?? 'Action' }}</th>
@@ -175,13 +175,24 @@
                                                                 <span class="badge bg-secondary">N/A</span>
                                                             @endif
                                                         </td>
-                                                        <td>{{ $exam->total_score }} / {{ $exam->max_score }}</td>
                                                         <td>
+                                                            <div>{{ $exam->total_score }} / {{ $exam->max_score }}</div>
                                                             <span
                                                                 class="badge {{ $exam->percentage >= 70 ? 'bg-success' : ($exam->percentage >= 40 ? 'bg-warning' : 'bg-danger') }}">
                                                                 {{ number_format($exam->percentage, 1) }}%
                                                             </span>
-                                                            <small class="text-muted d-block font-monospace">{{ __('messages.score_1_5') }}: {{ number_format($exam->score_scale_5, 2) }}</small>
+                                                        </td>
+                                                        <td>
+                                                            <div class="d-flex flex-column gap-1">
+                                                                <span class="badge bg-light text-dark border text-start" title="Standard Benchmark Score">
+                                                                    <i class="bi bi-shield-check text-primary"></i> {{ __('messages.standard_benchmark') }}: {{ number_format($exam->standard_percentage ?? $exam->percentage, 1) }}%
+                                                                </span>
+                                                                @if($exam->has_bank_questions)
+                                                                    <span class="badge bg-primary text-start" title="Bank-Specific Custom Score">
+                                                                        <i class="bi bi-bank"></i> {{ __('messages.bank_custom') }}: {{ number_format($exam->bank_percentage, 1) }}%
+                                                                    </span>
+                                                                @endif
+                                                            </div>
                                                         </td>
                                                         <td>
                                                             @if ($exam->status == 'in_progress')

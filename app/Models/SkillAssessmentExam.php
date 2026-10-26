@@ -18,6 +18,12 @@ class SkillAssessmentExam extends Model
         'total_score',
         'max_score',
         'percentage',
+        'standard_score',
+        'standard_max_score',
+        'standard_percentage',
+        'bank_score',
+        'bank_max_score',
+        'bank_percentage',
         'status',
         'started_at',
         'completed_at',
@@ -26,6 +32,9 @@ class SkillAssessmentExam extends Model
     protected $appends = [
         'score_scale_5',
         'average_score_5',
+        'standard_score_scale_5',
+        'bank_score_scale_5',
+        'has_bank_questions',
         'section_scores',
     ];
 
@@ -35,6 +44,12 @@ class SkillAssessmentExam extends Model
             'total_score' => 'decimal:2',
             'max_score' => 'decimal:2',
             'percentage' => 'decimal:2',
+            'standard_score' => 'decimal:2',
+            'standard_max_score' => 'decimal:2',
+            'standard_percentage' => 'decimal:2',
+            'bank_score' => 'decimal:2',
+            'bank_max_score' => 'decimal:2',
+            'bank_percentage' => 'decimal:2',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
@@ -76,48 +91,140 @@ class SkillAssessmentExam extends Model
     }
 
     /**
-     * Calculate and update the exam score from answers
+     * Calculate and update the exam score from answers (Dual Scoring Engine)
+     * - standard_score / standard_max_score / standard_percentage: Core benchmark questions (business_id IS NULL)
+     * - bank_score / bank_max_score / bank_percentage: Bank-specific questions (business_id IS NOT NULL)
+     * - total_score / max_score / percentage: Overall combined score
      */
     public function calculateScore(): void
     {
-        $totalScore = (float) $this->answers()->sum('score');
-        $maxScore = 0;
+        $answers = $this->answers()->with('question.options')->get();
 
-        // If exam is linked to an exam template, calculate max score across all sections
+        $standardScore = 0.0;
+        $bankScore = 0.0;
+        $hasBankAnswers = false;
+
+        foreach ($answers as $ans) {
+            $question = $ans->question;
+            $scoreVal = (float) ($ans->score ?? 0);
+            if ($question && !is_null($question->business_id)) {
+                $bankScore += $scoreVal;
+                $hasBankAnswers = true;
+            } else {
+                $standardScore += $scoreVal;
+            }
+        }
+
+        $standardMaxScore = 0.0;
+        $bankMaxScore = 0.0;
+        $hasBankQuestions = $hasBankAnswers;
+
+        // Resolve effective business id (from template ownership, candidate's user profile, or answers)
+        $userBusinessId = optional($this->user)->business_id;
+        $templateBusinessId = optional($this->examTemplate)->business_id;
+        $effectiveBusinessId = $templateBusinessId ?: $userBusinessId;
+        if (!$effectiveBusinessId && $this->relationLoaded('answers')) {
+            foreach ($this->answers as $ans) {
+                if (optional($ans->question)->business_id) {
+                    $effectiveBusinessId = $ans->question->business_id;
+                    break;
+                }
+            }
+        }
+
         if ($this->skill_assessment_exam_template_id && $this->examTemplate) {
-            foreach ($this->examTemplate->sections()->where('is_active', true)->get() as $section) {
-                $maxScore += $section->questions()
+            $sections = SkillAssessmentSection::where('is_active', true)
+                ->where('skill_assessment_exam_template_id', $this->skill_assessment_exam_template_id)
+                ->where(function ($q) use ($effectiveBusinessId) {
+                    $q->whereNull('business_id');
+                    if ($effectiveBusinessId) {
+                        $q->orWhere('business_id', $effectiveBusinessId);
+                    }
+                })
+                ->get();
+
+            foreach ($sections as $section) {
+                $questions = $section->questions()
                     ->where('is_active', true)
-                    ->get()
-                    ->sum(function ($question) {
-                        if ($question->isOpenText()) {
-                            return 0;
+                    ->where(function ($q) use ($effectiveBusinessId) {
+                        $q->whereNull('business_id');
+                        if ($effectiveBusinessId) {
+                            $q->orWhere('business_id', $effectiveBusinessId);
                         }
+                    })
+                    ->get();
+
+                foreach ($questions as $question) {
+                    $qMax = 0.0;
+                    if (!$question->isOpenText()) {
                         if ($question->isMultiSelect()) {
-                            return $question->activeOptions()->sum('weightage') ?? 0;
+                            $qMax = (float) $question->activeOptions()->sum('weightage');
+                        } else {
+                            $qMax = (float) $question->activeOptions()->max('weightage');
                         }
-                        return $question->activeOptions()->max('weightage') ?? 0;
-                    });
+                    }
+
+                    if (!is_null($question->business_id)) {
+                        $bankMaxScore += $qMax;
+                        $hasBankQuestions = true;
+                    } else {
+                        $standardMaxScore += $qMax;
+                    }
+                }
             }
         } elseif ($this->section) {
-            // Backward compat: single section exam
-            $maxScore = $this->section->questions()
+            // Backward compatibility: single section exam
+            $questions = $this->section->questions()
                 ->where('is_active', true)
-                ->get()
-                ->sum(function ($question) {
-                    if ($question->isOpenText()) {
-                        return 0;
+                ->where(function ($q) use ($effectiveBusinessId) {
+                    $q->whereNull('business_id');
+                    if ($effectiveBusinessId) {
+                        $q->orWhere('business_id', $effectiveBusinessId);
                     }
+                })
+                ->get();
+
+            foreach ($questions as $question) {
+                $qMax = 0.0;
+                if (!$question->isOpenText()) {
                     if ($question->isMultiSelect()) {
-                        return $question->activeOptions()->sum('weightage') ?? 0;
+                        $qMax = (float) $question->activeOptions()->sum('weightage');
+                    } else {
+                        $qMax = (float) $question->activeOptions()->max('weightage');
                     }
-                    return $question->activeOptions()->max('weightage') ?? 0;
-                });
+                }
+
+                if (!is_null($question->business_id)) {
+                    $bankMaxScore += $qMax;
+                    $hasBankQuestions = true;
+                } else {
+                    $standardMaxScore += $qMax;
+                }
+            }
         }
+
+        $totalScore = $standardScore + ($hasBankQuestions ? $bankScore : 0.0);
+        $maxScore = $standardMaxScore + ($hasBankQuestions ? $bankMaxScore : 0.0);
+        $percentage = $maxScore > 0 ? round(($totalScore / $maxScore) * 100, 2) : 0.00;
+        $standardPercentage = $standardMaxScore > 0 ? round(($standardScore / $standardMaxScore) * 100, 2) : 0.00;
 
         $this->total_score = $totalScore;
         $this->max_score = $maxScore;
-        $this->percentage = $maxScore > 0 ? ($totalScore / $maxScore) * 100 : 0;
+        $this->percentage = $percentage;
+        $this->standard_score = $standardScore;
+        $this->standard_max_score = $standardMaxScore;
+        $this->standard_percentage = $standardPercentage;
+
+        if ($hasBankQuestions) {
+            $this->bank_score = $bankScore;
+            $this->bank_max_score = $bankMaxScore;
+            $this->bank_percentage = $bankMaxScore > 0 ? round(($bankScore / $bankMaxScore) * 100, 2) : 0.00;
+        } else {
+            $this->bank_score = null;
+            $this->bank_max_score = null;
+            $this->bank_percentage = null;
+        }
+
         $this->save();
     }
 
@@ -213,16 +320,62 @@ class SkillAssessmentExam extends Model
     }
 
     /**
+     * Get standard benchmark score on a 1 to 5 scale
+     */
+    public function getStandardScoreScale5Attribute(): float
+    {
+        if ((float) ($this->standard_max_score ?? 0) <= 0) {
+            return 1.00;
+        }
+        return round(1 + (((float) ($this->standard_percentage ?? 0) / 100) * 4), 2);
+    }
+
+    /**
+     * Get bank-specific score on a 1 to 5 scale (null if no bank questions)
+     */
+    public function getBankScoreScale5Attribute(): ?float
+    {
+        if (is_null($this->bank_percentage) || (float) ($this->bank_max_score ?? 0) <= 0) {
+            return null;
+        }
+        return round(1 + (((float) $this->bank_percentage / 100) * 4), 2);
+    }
+
+    /**
+     * Check if exam contains bank-specific questions
+     */
+    public function getHasBankQuestionsAttribute(): bool
+    {
+        return !is_null($this->bank_score) || ((float) ($this->bank_max_score ?? 0) > 0);
+    }
+
+    /**
      * Calculate and return section-wise breakdown of scores for this exam
      */
     public function getSectionScores(): array
     {
         $sections = collect();
+        $userBusinessId = optional($this->user)->business_id;
+        $templateBusinessId = optional($this->examTemplate)->business_id;
+        $effectiveBusinessId = $templateBusinessId ?: $userBusinessId;
+        if (!$effectiveBusinessId) {
+            $firstBankAns = $this->answers()->whereHas('question', function ($q) {
+                $q->whereNotNull('business_id');
+            })->with('question')->first();
+            if ($firstBankAns && $firstBankAns->question) {
+                $effectiveBusinessId = $firstBankAns->question->business_id;
+            }
+        }
+
         if ($this->skill_assessment_exam_template_id && $this->examTemplate) {
-            $targetBusinessId = $this->examTemplate->business_id;
             $sections = SkillAssessmentSection::where('is_active', true)
                 ->where('skill_assessment_exam_template_id', $this->skill_assessment_exam_template_id)
-                ->where('business_id', $targetBusinessId)
+                ->where(function ($q) use ($effectiveBusinessId) {
+                    $q->whereNull('business_id');
+                    if ($effectiveBusinessId) {
+                        $q->orWhere('business_id', $effectiveBusinessId);
+                    }
+                })
                 ->orderBy('order')
                 ->get();
         } elseif ($this->section) {
@@ -242,6 +395,12 @@ class SkillAssessmentExam extends Model
 
             $maxScore = (float) $section->questions()
                 ->where('is_active', true)
+                ->where(function ($q) use ($effectiveBusinessId) {
+                    $q->whereNull('business_id');
+                    if ($effectiveBusinessId) {
+                        $q->orWhere('business_id', $effectiveBusinessId);
+                    }
+                })
                 ->get()
                 ->sum(function ($question) {
                     if ($question->isOpenText()) {
@@ -260,12 +419,18 @@ class SkillAssessmentExam extends Model
             $sectionScores[] = [
                 'section_id' => $section->id,
                 'section_title' => $section->title,
+                'is_bank_custom' => !is_null($section->business_id),
                 'total_score' => $totalScore,
                 'max_score' => $maxScore,
                 'percentage' => $percentage,
                 'score_scale_5' => $scoreScale5,
                 'average_score_5' => $averageScore5,
-                'total_questions' => $section->questions()->where('is_active', true)->count(),
+                'total_questions' => $section->questions()->where('is_active', true)->where(function ($q) use ($effectiveBusinessId) {
+                    $q->whereNull('business_id');
+                    if ($effectiveBusinessId) {
+                        $q->orWhere('business_id', $effectiveBusinessId);
+                    }
+                })->count(),
                 'answered_questions' => $sectionAnswers->count(),
             ];
         }
