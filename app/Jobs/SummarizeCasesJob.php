@@ -43,6 +43,7 @@ class SummarizeCasesJob implements ShouldQueue
         $aiJob = AiJob::find($this->aiJobId);
         if (! $aiJob) {
             Log::error('[SummarizeCasesJob] AiJob record not found', ['ai_job_id' => $this->aiJobId]);
+
             return;
         }
 
@@ -51,6 +52,7 @@ class SummarizeCasesJob implements ShouldQueue
         $user = User::find($this->userId);
         if (! $user) {
             $this->markFailed($aiJob, 'User not found.');
+
             return;
         }
 
@@ -69,15 +71,16 @@ class SummarizeCasesJob implements ShouldQueue
                 : 'No historical cases found for this client.';
 
             $emptyData = [
-                'executive_summary'                    => $emptyMsg,
-                'client_profile_and_evolution'        => 'N/A',
-                'total_cases_analyzed'                => 0,
-                'cases_overview'                       => [],
-                'recurring_patterns_and_objections'   => [],
-                'client_red_flags'                     => [],
-                'proven_strategies_and_successes'      => [],
-                'pitfalls_and_lessons_learned'         => [],
+                'executive_summary' => $emptyMsg,
+                'client_profile_and_evolution' => 'N/A',
+                'total_cases_analyzed' => 0,
+                'cases_overview' => [],
+                'recurring_patterns_and_objections' => [],
+                'client_red_flags' => [],
+                'proven_strategies_and_successes' => [],
+                'pitfalls_and_lessons_learned' => [],
                 'strategic_recommendations_for_future' => [],
+                'lang' => $this->locale,
             ];
 
             $aiJob->update([
@@ -94,7 +97,7 @@ class SummarizeCasesJob implements ShouldQueue
         }
 
         $resolvedClientAlias = $this->clientAlias;
-        $resolvedClientId    = $this->clientId;
+        $resolvedClientId = $this->clientId;
 
         $formattedCases = [];
         foreach ($cases as $c) {
@@ -121,32 +124,32 @@ class SummarizeCasesJob implements ShouldQueue
             }
 
             $formattedCases[] = [
-                'id'               => $c->id,
-                'case_reference'   => $c->case_reference ?? ('Case #' . $c->id),
-                'client_id'        => $c->client_id,
-                'client_alias'     => $c->client_alias,
-                'date'             => $c->created_at?->format('Y-m-d H:i:s'),
+                'id' => $c->id,
+                'case_reference' => $c->case_reference ?? ('Case #'.$c->id),
+                'client_id' => $c->client_id,
+                'client_alias' => $c->client_alias,
+                'date' => $c->created_at?->format('Y-m-d H:i:s'),
                 'context_overview' => $c->context_overview,
-                'case_details'     => is_array($caseDetails) ? $caseDetails : [],
-                'ai_analysis'      => is_array($aiAnalysis) ? $aiAnalysis : [],
-                'action_plan'      => is_array($actionPlan) ? $actionPlan : [],
-                'plan_rating'      => $c->plan_rating,
-                'user_question'    => $c->user_question,
+                'case_details' => is_array($caseDetails) ? $caseDetails : [],
+                'ai_analysis' => is_array($aiAnalysis) ? $aiAnalysis : [],
+                'action_plan' => is_array($actionPlan) ? $actionPlan : [],
+                'plan_rating' => $c->plan_rating,
+                'user_question' => $c->user_question,
             ];
         }
 
         $userProfile = method_exists($user, 'getAiBehaviorProfile') ? $user->getAiBehaviorProfile() : '';
 
         $pythonUrl = config('services.pdf_service.base_url');
-        $endpoint  = rtrim($pythonUrl, '/') . '/summarize-client-cases';
+        $endpoint = rtrim($pythonUrl, '/').'/summarize-client-cases';
 
         $payload = [
-            'client_id'    => $resolvedClientId,
+            'client_id' => $resolvedClientId,
             'client_alias' => $resolvedClientAlias ?? 'Client',
             'user_profile' => $userProfile,
-            'cases'        => $formattedCases,
-            'lang'         => $this->locale,
-            'focus'        => $this->focus,
+            'cases' => $formattedCases,
+            'lang' => $this->locale,
+            'focus' => $this->focus,
         ];
 
         $lastError = 'Unknown error occurred during AI summarization.';
@@ -154,20 +157,21 @@ class SummarizeCasesJob implements ShouldQueue
         for ($attempt = 1; $attempt <= self::MAX_AI_RETRIES; $attempt++) {
             $aiJob->increment('attempts');
             Log::info("[SummarizeCasesJob] Attempt {$attempt} for ai_job #{$this->aiJobId}", [
-                'client_id'   => $resolvedClientId,
+                'client_id' => $resolvedClientId,
                 'cases_count' => count($formattedCases),
             ]);
 
             try {
                 $httpResponse = Http::timeout(240)->withHeaders([
                     'Accept-Language' => $this->locale,
-                    'Content-Type'    => 'application/json',
+                    'Content-Type' => 'application/json',
                 ])->post($endpoint, $payload);
 
                 if (! $httpResponse->successful()) {
-                    $lastError = "AI service request failed with HTTP status {$httpResponse->status()}: " . $httpResponse->body();
+                    $lastError = "AI service request failed with HTTP status {$httpResponse->status()}: ".$httpResponse->body();
                     Log::warning("[SummarizeCasesJob] Attempt {$attempt} failed HTTP", ['status' => $httpResponse->status()]);
                     $this->sleepBetweenRetries($attempt);
+
                     continue;
                 }
 
@@ -177,7 +181,12 @@ class SummarizeCasesJob implements ShouldQueue
                     $lastError = $summaryData['error'];
                     Log::warning("[SummarizeCasesJob] Attempt {$attempt} AI error: {$lastError}");
                     $this->sleepBetweenRetries($attempt);
+
                     continue;
+                }
+
+                if (is_array($summaryData)) {
+                    $summaryData['lang'] = $this->locale;
                 }
 
                 // Success: save result to ai_jobs
@@ -192,7 +201,7 @@ class SummarizeCasesJob implements ShouldQueue
                         ->where('user_id', $this->userId)
                         ->where('client_id', $resolvedClientId)
                         ->update([
-                            'ai_summary'         => json_encode($summaryData),
+                            'ai_summary' => json_encode($summaryData),
                             'summary_updated_at' => now(),
                         ]);
 
@@ -219,7 +228,7 @@ class SummarizeCasesJob implements ShouldQueue
                     'Client Cases Summary Ready',
                     "The strategic summary and overview for \"{$resolvedClientAlias}\" is ready.",
                     [
-                        'job_id'    => $this->aiJobId,
+                        'job_id' => $this->aiJobId,
                         'client_id' => $resolvedClientId,
                     ]
                 );
@@ -247,7 +256,7 @@ class SummarizeCasesJob implements ShouldQueue
     private function markFailed(AiJob $aiJob, string $error): void
     {
         $aiJob->update([
-            'status'        => 'failed',
+            'status' => 'failed',
             'error_message' => $error,
         ]);
 
@@ -265,13 +274,13 @@ class SummarizeCasesJob implements ShouldQueue
     {
         Log::error('[SummarizeCasesJob] Job hard-failed at queue level', [
             'ai_job_id' => $this->aiJobId,
-            'error'     => $exception->getMessage(),
+            'error' => $exception->getMessage(),
         ]);
 
         $aiJob = AiJob::find($this->aiJobId);
         if ($aiJob && $aiJob->status !== 'completed') {
             $aiJob->update([
-                'status'        => 'failed',
+                'status' => 'failed',
                 'error_message' => $exception->getMessage(),
             ]);
         }
