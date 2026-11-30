@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
-    <title>Action Plan - {{ $case->client_alias }}</title>
+    <title>{{ __('pdf.action_plan_document_title') }} - {{ $case->client_alias }}</title>
     <style>
         @page {
             margin: 80px 40px 60px 40px; /* Top, Right, Bottom, Left */
@@ -50,7 +50,7 @@
             float: right;
         }
         .page-number:before {
-            content: "Page " counter(page);
+            content: "{{ __('pdf.page') }} " counter(page);
         }
         h1, h2, h3 {
             color: #0056b3;
@@ -133,6 +133,13 @@
             $data = file_get_contents($logoPath);
             $logoBase64 = 'data:image/' . $type . ';base64,' . base64_encode($data);
         }
+
+        $pdfLocale = app()->getLocale();
+        $keyLabel = function (string $key): string {
+            $translationKey = 'pdf.keys.' . strtolower($key);
+
+            return \Illuminate\Support\Facades\Lang::has($translationKey) ? __($translationKey) : ucfirst(str_replace('_', ' ', $key));
+        };
     @endphp
 
     <header>
@@ -147,37 +154,37 @@
 
     <footer>
         <div class="footer-left">
-            Date: {{ date('F j, Y') }}
+            {{ __('pdf.date') }}: {{ now()->locale($pdfLocale)->translatedFormat(__('pdf.date_format')) }}
         </div>
         <div class="footer-right page-number"></div>
         <div style="clear: both;"></div>
     </footer>
 
-    <h1>Negotiation Action Plan</h1>
+    <h1>{{ __('pdf.action_plan_title') }}</h1>
     
     <div class="metadata">
-        <p><span class="bold">Client Alias:</span> {{ $case->client_alias }}</p>
+        <p><span class="bold">{{ __('pdf.client_alias') }}:</span> {{ $case->client_alias }}</p>
         @if($case->case_reference)
-            <p><span class="bold">Case Reference:</span> {{ $case->case_reference }}</p>
+            <p><span class="bold">{{ __('pdf.case_reference') }}:</span> {{ $case->case_reference }}</p>
         @endif
-        <p><span class="bold">Created on:</span> {{ $case->created_at ? $case->created_at->format('F j, Y') : 'N/A' }}</p>
+        <p><span class="bold">{{ __('pdf.created_on') }}:</span> {{ $case->created_at ? $case->created_at->locale($pdfLocale)->translatedFormat(__('pdf.date_format')) : __('pdf.na') }}</p>
     </div>
 
     @if($case->context_overview || !empty($case->case_details))
     <div class="section">
-        <h2>Case Study Details</h2>
+        <h2>{{ __('pdf.case_study_details') }}</h2>
         @if($case->context_overview)
-            <p><span class="bold">Context Overview:</span> {{ $case->context_overview }}</p>
+            <p><span class="bold">{{ __('pdf.context_overview') }}:</span> {{ $case->context_overview }}</p>
         @endif
         @if(!empty($case->case_details))
             @foreach($case->case_details as $key => $value)
                 @if(!empty($value) && !is_array($value))
                     <p>
-                        <span class="bold">{{ ucfirst(str_replace('_', ' ', $key)) }}:</span>
+                        <span class="bold">{{ $keyLabel((string) $key) }}:</span>
                         {{ $value }}
                     </p>
                 @elseif(!empty($value) && is_array($value))
-                    <p><span class="bold">{{ ucfirst(str_replace('_', ' ', $key)) }}:</span></p>
+                    <p><span class="bold">{{ $keyLabel((string) $key) }}:</span></p>
                     <ul>
                         @foreach($value as $item)
                             @if(!is_array($item) && !empty($item))
@@ -193,7 +200,7 @@
 
     @if(!empty($caseImages))
     <div class="section">
-        <h2>Case Images</h2>
+        <h2>{{ __('pdf.case_images') }}</h2>
         <div class="case-image-grid">
             @foreach($caseImages as $image)
                 <div class="case-image-card">
@@ -207,14 +214,14 @@
 
     @if(isset($plan['executive_summary']))
     <div class="section">
-        <h2>Executive Summary</h2>
+        <h2>{{ __('pdf.executive_summary') }}</h2>
         <p>{{ $plan['executive_summary'] }}</p>
     </div>
     @endif
 
     @if(isset($plan['meeting_objectives']))
     <div class="section">
-        <h2>Meeting Objectives</h2>
+        <h2>{{ __('pdf.meeting_objectives') }}</h2>
         <ul>
             @if(is_array($plan['meeting_objectives']))
                 @foreach($plan['meeting_objectives'] as $objective)
@@ -229,7 +236,7 @@
 
     @if(isset($plan['action_plan']))
     <div class="section">
-        <h2>Action Plan</h2>
+        <h2>{{ __('pdf.action_plan') }}</h2>
         @if(is_array($plan['action_plan']))
             @php
                 $actionSteps = $plan['action_plan'];
@@ -253,12 +260,12 @@
             @endphp
             @foreach($actionSteps as $key => $action)
                 @if(is_array($action))
-                    <h3>{{ is_numeric($key) ? 'Step ' . ($loop->index + 1) : ucfirst(str_replace('_', ' ', $key)) }}</h3>
+                    <h3>{{ is_numeric($key) ? __('pdf.step') . ' ' . ($loop->index + 1) : $keyLabel((string) $key) }}</h3>
                     <ul>
                         @foreach($action as $subKey => $subAction)
                             <li>
                                 @if(!is_numeric($subKey))
-                                    <span class="bold">{{ ucfirst(str_replace('_', ' ', $subKey)) }}:</span>
+                                    <span class="bold">{{ $keyLabel((string) $subKey) }}:</span>
                                 @endif
                                 {{ is_array($subAction) ? implode(', ', $subAction) : $subAction }}
                             </li>
@@ -276,14 +283,14 @@
 
     @if(isset($plan['strategic_recommendations']))
     <div class="section">
-        <h2>Strategic Recommendations</h2>
+        <h2>{{ __('pdf.strategic_recommendations') }}</h2>
         <ul>
             @if(is_array($plan['strategic_recommendations']))
                 @foreach($plan['strategic_recommendations'] as $recommendation)
                     <li>
                         @if(is_array($recommendation))
                             @foreach($recommendation as $key => $value)
-                                <span class="bold">{{ ucfirst(str_replace('_', ' ', $key)) }}:</span> {{ is_array($value) ? implode(', ', $value) : $value }}<br>
+                                <span class="bold">{{ $keyLabel((string) $key) }}:</span> {{ is_array($value) ? implode(', ', $value) : $value }}<br>
                             @endforeach
                         @else
                             {{ $recommendation }}
@@ -299,7 +306,7 @@
 
     @if(isset($plan['critical_success_factors']))
     <div class="section">
-        <h2>Critical Success Factors</h2>
+        <h2>{{ __('pdf.critical_success_factors') }}</h2>
         <ul>
             @if(is_array($plan['critical_success_factors']))
                 @foreach($plan['critical_success_factors'] as $factor)
@@ -314,7 +321,7 @@
 
     @if(isset($plan['plan_b']))
     <div class="section">
-        <h2>Plan B (Contingency)</h2>
+        <h2>{{ __('pdf.plan_b') }}</h2>
         <p>{{ is_array($plan['plan_b']) ? implode(' ', $plan['plan_b']) : $plan['plan_b'] }}</p>
     </div>
     @endif
@@ -327,11 +334,11 @@
         @endphp
         @if(!empty($answerText))
         <div class="section">
-            <h2>User Question & Analysis</h2>
+            <h2>{{ __('pdf.user_question_analysis') }}</h2>
             @if(!empty($questionText))
-                <p><span class="bold">Question:</span> {{ $questionText }}</p>
+                <p><span class="bold">{{ __('pdf.question') }}:</span> {{ $questionText }}</p>
             @endif
-            <p><span class="bold">Answer:</span> {{ $answerText }}</p>
+            <p><span class="bold">{{ __('pdf.answer') }}:</span> {{ $answerText }}</p>
         </div>
         @endif
     @endif

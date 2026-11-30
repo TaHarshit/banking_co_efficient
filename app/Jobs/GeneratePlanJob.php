@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\General\General;
 use App\Models\AiJob;
 use App\Models\ClientCase;
 use App\Repositories\Api\NotificationsRepository;
@@ -28,9 +27,9 @@ class GeneratePlanJob implements ShouldQueue
         protected $aiJobId,
         protected $caseId,
         protected $userId,
-        protected $caseData     = null,
+        protected $caseData = null,
         protected $analysisData = null,
-        protected $locale       = 'en',
+        protected $locale = 'en',
         protected $userQuestion = null
     ) {}
 
@@ -39,12 +38,14 @@ class GeneratePlanJob implements ShouldQueue
         $aiJob = AiJob::find($this->aiJobId);
         if (! $aiJob) {
             Log::error('[GeneratePlanJob] AiJob record not found', ['ai_job_id' => $this->aiJobId]);
+
             return;
         }
 
         $clientCase = ClientCase::find($this->caseId);
         if (! $clientCase) {
             $this->markFailed($aiJob, $notificationsRepo, 'Case not found.');
+
             return;
         }
 
@@ -61,20 +62,21 @@ class GeneratePlanJob implements ShouldQueue
 
         if (empty($analysisData)) {
             $this->markFailed($aiJob, $notificationsRepo, 'Missing AI analysis data. Please run case analysis first.', $clientCase->client_alias ?? '');
+
             return;
         }
 
         $caseData = $this->caseData ?? [
-            'client_id'        => $clientCase->client_id,
-            'client_alias'     => $clientCase->client_alias ?? 'Client',
+            'client_id' => $clientCase->client_id,
+            'client_alias' => $clientCase->client_alias ?? 'Client',
             'context_overview' => $clientCase->context_overview ?? '',
-            'case_details'     => ! empty($clientCase->case_details) ? $clientCase->case_details : (object) [],
+            'case_details' => ! empty($clientCase->case_details) ? $clientCase->case_details : (object) [],
         ];
 
         $pythonUrl = config('services.pdf_service.base_url');
-        $endpoint  = rtrim($pythonUrl, '/') . '/generate-plan';
+        $endpoint = rtrim($pythonUrl, '/').'/generate-plan';
 
-        $user        = $clientCase->user;
+        $user = $clientCase->user;
         $userProfile = $user ? $user->getAiBehaviorProfile() : '';
 
         // Retrieve historical cases for this client if client_id exists
@@ -93,14 +95,14 @@ class GeneratePlanJob implements ShouldQueue
 
             foreach ($prevCases as $prev) {
                 $clientHistory[] = [
-                    'case_reference'      => $prev->case_reference,
-                    'client_alias'        => $prev->client_alias,
-                    'context_overview'    => $prev->context_overview,
-                    'ai_recommendations'  => $prev->ai_analysis['ai_recommendations'] ?? [],
-                    'ai_challenges'       => $prev->ai_analysis['ai_challenges'] ?? [],
+                    'case_reference' => $prev->case_reference,
+                    'client_alias' => $prev->client_alias,
+                    'context_overview' => $prev->context_overview,
+                    'ai_recommendations' => $prev->ai_analysis['ai_recommendations'] ?? [],
+                    'ai_challenges' => $prev->ai_analysis['ai_challenges'] ?? [],
                     'action_plan_summary' => $prev->action_plan['executive_summary'] ?? null,
-                    'plan_rating'         => $prev->plan_rating,
-                    'date'                => $prev->created_at?->format('Y-m-d'),
+                    'plan_rating' => $prev->plan_rating,
+                    'date' => $prev->created_at?->format('Y-m-d'),
                 ];
             }
         }
@@ -115,12 +117,12 @@ class GeneratePlanJob implements ShouldQueue
         $userQuestion = $this->userQuestion ?? $clientCase->user_question ?? null;
 
         $payload = [
-            'client_id'      => $clientCase->client_id,
-            'case_data'      => $caseData,
-            'analysis_data'  => $analysisData,
-            'user_profile'   => $userProfile,
+            'client_id' => $clientCase->client_id,
+            'case_data' => $caseData,
+            'analysis_data' => $analysisData,
+            'user_profile' => $userProfile,
             'client_history' => $clientHistory,
-            'user_question'  => $userQuestion,
+            'user_question' => $userQuestion,
         ];
 
         $lastError = 'Unknown error.';
@@ -132,31 +134,32 @@ class GeneratePlanJob implements ShouldQueue
             try {
                 $payload['lang'] = $this->locale;
                 Log::info('[GeneratePlanJob] Sending payload to Python AI', [
-                    'case_id'       => $this->caseId,
+                    'case_id' => $this->caseId,
                     'user_question' => $userQuestion,
-                    'endpoint'      => $endpoint,
+                    'endpoint' => $endpoint,
                 ]);
 
                 $response = Http::timeout(900)->withHeaders([
-                    'Accept-Language' => $this->locale
+                    'Accept-Language' => $this->locale,
                 ])->withOptions([
                     'curl' => [
-                        CURLOPT_TIMEOUT        => 900,
+                        CURLOPT_TIMEOUT => 900,
                         CURLOPT_CONNECTTIMEOUT => 60,
                     ],
                 ])->post($endpoint, $payload);
 
                 if (! $response->successful()) {
-                    $lastError = 'Python service HTTP error: ' . $response->status() . ' - ' . $response->body();
+                    $lastError = 'Python service HTTP error: '.$response->status().' - '.$response->body();
                     Log::warning("[GeneratePlanJob] Attempt {$attempt} HTTP error", ['error' => $lastError]);
                     $this->sleepBetweenRetries($attempt);
+
                     continue;
                 }
 
                 $planData = $response->json();
 
                 Log::info('[GeneratePlanJob] Received response from Python AI', [
-                    'case_id'              => $this->caseId,
+                    'case_id' => $this->caseId,
                     'user_question_answer' => $planData['user_question_answer'] ?? 'MISSING',
                 ]);
 
@@ -164,21 +167,23 @@ class GeneratePlanJob implements ShouldQueue
                     $lastError = $planData['error'] ?? 'AI returned empty/invalid response.';
                     Log::warning("[GeneratePlanJob] Attempt {$attempt} AI error", ['error' => $lastError]);
                     $this->sleepBetweenRetries($attempt);
+
                     continue;
                 }
 
                 $requiredFields = ['executive_summary', 'meeting_objectives', 'action_plan', 'strategic_recommendations', 'critical_success_factors', 'plan_b'];
-                $missingFields  = array_filter($requiredFields, fn($f) => ! isset($planData[$f]));
+                $missingFields = array_filter($requiredFields, fn ($f) => ! isset($planData[$f]));
 
                 if (! empty($missingFields)) {
-                    $lastError = 'AI response missing required fields: ' . implode(', ', $missingFields);
+                    $lastError = 'AI response missing required fields: '.implode(', ', $missingFields);
                     Log::warning("[GeneratePlanJob] Attempt {$attempt} incomplete response", ['missing' => $missingFields]);
                     $this->sleepBetweenRetries($attempt);
+
                     continue;
                 }
 
                 Log::info('[GeneratePlanJob] Received response from Python AI', [
-                    'case_id'              => $this->caseId,
+                    'case_id' => $this->caseId,
                     'user_question_answer' => $userQuestion ?? 'MISSING',
                 ]);
 
@@ -199,7 +204,7 @@ class GeneratePlanJob implements ShouldQueue
                     }
                     $planData['user_question_answer'] = [
                         'question' => $q,
-                        'answer'   => $ans,
+                        'answer' => $ans,
                     ];
 
                     // Also sync back to clientCase model
@@ -210,6 +215,7 @@ class GeneratePlanJob implements ShouldQueue
 
                 $savedImages = $this->collectImageUrls([$caseData, $analysisData, $planData]);
                 $planData['images'] = $savedImages;
+                $planData['lang'] = $this->locale;
 
                 $clientCase->action_plan = $planData;
                 $clientCase->save();
@@ -227,6 +233,7 @@ class GeneratePlanJob implements ShouldQueue
                 );
 
                 Log::info("[GeneratePlanJob] Completed successfully for case #{$this->caseId}");
+
                 return;
 
             } catch (\Exception $e) {
@@ -257,6 +264,7 @@ class GeneratePlanJob implements ShouldQueue
 
                 $seen[$src] = true;
                 $images[] = $src;
+
                 return;
             }
 
@@ -321,7 +329,7 @@ class GeneratePlanJob implements ShouldQueue
     private function markFailed(AiJob $aiJob, NotificationsRepository $notificationsRepo, string $error, string $alias = ''): void
     {
         $aiJob->update([
-            'status'        => 'failed',
+            'status' => 'failed',
             'error_message' => $error,
         ]);
 
@@ -340,13 +348,13 @@ class GeneratePlanJob implements ShouldQueue
     {
         Log::error('[GeneratePlanJob] Job hard-failed (queue level)', [
             'ai_job_id' => $this->aiJobId,
-            'error'     => $exception->getMessage(),
+            'error' => $exception->getMessage(),
         ]);
 
         $aiJob = AiJob::find($this->aiJobId);
         if ($aiJob && $aiJob->status !== 'completed') {
             $aiJob->update([
-                'status'        => 'failed',
+                'status' => 'failed',
                 'error_message' => $exception->getMessage(),
             ]);
         }

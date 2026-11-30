@@ -55,11 +55,11 @@ class ClientCaseCls
                 }
 
                 $data = [
-                    'client_id'        => $postData['client_id'] ?? $case->client_id,
-                    'case_reference'   => $postData['case_reference'] ?? $case->case_reference,
-                    'client_alias'     => $postData['client_alias'] ?? $case->client_alias,
+                    'client_id' => $postData['client_id'] ?? $case->client_id,
+                    'case_reference' => $postData['case_reference'] ?? $case->case_reference,
+                    'client_alias' => $postData['client_alias'] ?? $case->client_alias,
                     'context_overview' => $postData['context_overview'] ?? $case->context_overview,
-                    'case_details'     => $postData['case_details'] ?? $case->case_details,
+                    'case_details' => $postData['case_details'] ?? $case->case_details,
                 ];
 
                 DB::beginTransaction();
@@ -67,13 +67,13 @@ class ClientCaseCls
 
                 if (! empty($data['client_id'])) {
                     $this->clientRepository->StoreOrUpdate(Auth::id(), [
-                        'client_id'    => $data['client_id'],
+                        'client_id' => $data['client_id'],
                         'client_alias' => $data['client_alias'],
                     ]);
                 }
                 DB::commit();
 
-                $response         = General::setResponse('SUCCESS', 'Case updated successfully.');
+                $response = General::setResponse('SUCCESS', 'Case updated successfully.');
                 $response['data'] = $case->fresh();
 
                 return $response;
@@ -87,12 +87,12 @@ class ClientCaseCls
 
                 // Structure data for storage
                 $data = [
-                    'user_id'          => Auth::id(),
-                    'client_id'        => $postData['client_id'] ?? null,
-                    'case_reference'   => $postData['case_reference'] ?? null,
-                    'client_alias'     => $postData['client_alias'],
+                    'user_id' => Auth::id(),
+                    'client_id' => $postData['client_id'] ?? null,
+                    'case_reference' => $postData['case_reference'] ?? null,
+                    'client_alias' => $postData['client_alias'],
                     'context_overview' => $postData['context_overview'] ?? null,
-                    'case_details'     => $postData['case_details'] ?? [],
+                    'case_details' => $postData['case_details'] ?? [],
                 ];
 
                 DB::beginTransaction();
@@ -100,14 +100,14 @@ class ClientCaseCls
 
                 if ($case && ! empty($data['client_id'])) {
                     $this->clientRepository->StoreOrUpdate(Auth::id(), [
-                        'client_id'    => $data['client_id'],
+                        'client_id' => $data['client_id'],
                         'client_alias' => $data['client_alias'],
                     ]);
                 }
                 DB::commit();
 
                 if ($case) {
-                    $response         = General::setResponse('SUCCESS', 'Case created successfully.');
+                    $response = General::setResponse('SUCCESS', 'Case created successfully.');
                     $response['data'] = $case;
 
                     return $response;
@@ -125,16 +125,16 @@ class ClientCaseCls
     public function GetCases($search = null, $rating = null, $clientId = null, array $filters = [])
     {
         try {
-            $cases            = $this->clientCaseRepository->GetUserCases(Auth::id(), $search, $rating, $clientId, $filters);
-            $response         = General::setResponse('SUCCESS', 'Cases retrieved successfully.');
+            $cases = $this->clientCaseRepository->GetUserCases(Auth::id(), $search, $rating, $clientId, $filters);
+            $response = General::setResponse('SUCCESS', 'Cases retrieved successfully.');
             $response['data'] = $cases;
 
             // If filtered by client_id, include the client summary at the top-level of response
             if (! empty($clientId)) {
                 $client = $this->clientRepository->FindByClientId(Auth::id(), $clientId);
                 $firstCase = $cases->first();
-                $response['client_summary'] = $client?->ai_summary 
-                    ?? $firstCase?->client_summary 
+                $response['client_summary'] = $client?->ai_summary
+                    ?? $firstCase?->client_summary
                     ?? null;
                 $response['client_id'] = $clientId;
                 $response['client_alias'] = $client?->client_alias ?? $firstCase?->client_alias ?? null;
@@ -163,7 +163,7 @@ class ClientCaseCls
                 }
             }
 
-            $response         = General::setResponse('SUCCESS', 'Case details retrieved successfully.');
+            $response = General::setResponse('SUCCESS', 'Case details retrieved successfully.');
             $response['data'] = $case;
 
             return $response;
@@ -188,6 +188,7 @@ class ClientCaseCls
             return General::setResponse('SUCCESS', 'Case deleted successfully.');
         } catch (Exception $e) {
             DB::rollBack();
+
             return General::setResponse('OTHER_ERROR', $e->getMessage());
         }
     }
@@ -197,7 +198,7 @@ class ClientCaseCls
      */
     private function formatPolicySections($rawSections, ?string $policyMessage, string $locale = 'en'): array
     {
-        if (!empty($rawSections) && is_array($rawSections)) {
+        if (! empty($rawSections) && is_array($rawSections)) {
             return collect($rawSections)->map(function ($sec, $idx) use ($locale) {
                 $titleEn = $sec['title_en'] ?? ($sec['title'] ?? '');
                 $titleFr = $sec['title_fr'] ?? ($sec['title'] ?? '');
@@ -211,15 +212,15 @@ class ClientCaseCls
 
                 foreach ($rawPoints as $pt) {
                     if (is_array($pt)) {
-                        $ptEn = trim((string)($pt['en'] ?? ($pt['fr'] ?? '')));
-                        $ptFr = trim((string)($pt['fr'] ?? ($pt['en'] ?? '')));
+                        $ptEn = trim((string) ($pt['en'] ?? ($pt['fr'] ?? '')));
+                        $ptFr = trim((string) ($pt['fr'] ?? ($pt['en'] ?? '')));
                         $chosen = $locale === 'fr' ? ($ptFr ?: $ptEn) : ($ptEn ?: $ptFr);
                         if ($chosen !== '') {
                             $localizedPoints[] = $chosen;
                             $pointsDetails[] = ['en' => $ptEn, 'fr' => $ptFr];
                         }
                     } else {
-                        $pStr = trim((string)$pt);
+                        $pStr = trim((string) $pt);
                         if ($pStr !== '') {
                             $localizedPoints[] = $pStr;
                             $pointsDetails[] = ['en' => $pStr, 'fr' => $pStr];
@@ -228,26 +229,27 @@ class ClientCaseCls
                 }
 
                 return [
-                    'id'             => $sec['id'] ?? ($idx + 1),
-                    'title'          => $localizedTitle,
-                    'title_en'       => $titleEn,
-                    'title_fr'       => $titleFr,
-                    'points'         => $localizedPoints,
+                    'id' => $sec['id'] ?? ($idx + 1),
+                    'title' => $localizedTitle,
+                    'title_en' => $titleEn,
+                    'title_fr' => $titleFr,
+                    'points' => $localizedPoints,
                     'points_details' => $pointsDetails,
                 ];
             })->filter(function ($sec) {
-                return $sec['title'] !== '' || !empty($sec['points']);
+                return $sec['title'] !== '' || ! empty($sec['points']);
             })->values()->all();
-        } elseif (!empty($policyMessage)) {
-            $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string)$policyMessage)), fn($l) => $l !== ''));
+        } elseif (! empty($policyMessage)) {
+            $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $policyMessage)), fn ($l) => $l !== ''));
+
             return [
                 [
-                    'id'             => 1,
-                    'title'          => $locale === 'fr' ? 'Lignes directrices sur les politiques' : 'Policy Guidelines',
-                    'title_en'       => 'Policy Guidelines',
-                    'title_fr'       => 'Lignes directrices sur les politiques',
-                    'points'         => $lines,
-                    'points_details' => array_map(fn($line) => ['en' => $line, 'fr' => $line], $lines),
+                    'id' => 1,
+                    'title' => $locale === 'fr' ? 'Lignes directrices sur les politiques' : 'Policy Guidelines',
+                    'title_en' => 'Policy Guidelines',
+                    'title_fr' => 'Lignes directrices sur les politiques',
+                    'points' => $lines,
+                    'points_details' => array_map(fn ($line) => ['en' => $line, 'fr' => $line], $lines),
                 ],
             ];
         }
@@ -270,7 +272,7 @@ class ClientCaseCls
             $businessPolicySections = [];
             $businessPolicyMessage = null;
             $businessName = null;
-            $isBusinessUser = !empty($businessId);
+            $isBusinessUser = ! empty($businessId);
 
             if ($businessId) {
                 $business = \App\Models\Business::find($businessId);
@@ -279,7 +281,7 @@ class ClientCaseCls
                     $bSections = $business->policy_sections;
                     $bMessage = $business->business_policies_message;
 
-                    $hasCustomBusinessContent = (!empty($bSections) && is_array($bSections)) || !empty(trim((string)$bMessage));
+                    $hasCustomBusinessContent = (! empty($bSections) && is_array($bSections)) || ! empty(trim((string) $bMessage));
                     if ($hasCustomBusinessContent) {
                         $businessPolicyMessage = $bMessage;
                         $businessPolicySections = $this->formatPolicySections($bSections, $bMessage, $locale);
@@ -293,16 +295,16 @@ class ClientCaseCls
             $grouped = $questions->groupBy('section_name')->map(function ($sectionQuestions, $sectionName) use ($locale) {
                 return [
                     'section_name' => $sectionName,
-                    'locale'       => $locale,
-                    'questions'    => $sectionQuestions->map(function ($question) {
+                    'locale' => $locale,
+                    'questions' => $sectionQuestions->map(function ($question) {
                         return [
-                            'id'            => $question->id,
+                            'id' => $question->id,
                             'question_text' => $question->question,
-                            'options'       => $question->options->map(function ($option) {
+                            'options' => $question->options->map(function ($option) {
                                 return [
-                                    'id'          => $option->id,
+                                    'id' => $option->id,
                                     'option_text' => $option->option,
-                                    'is_correct'  => $option->is_correct,
+                                    'is_correct' => $option->is_correct,
                                 ];
                             })->values(),
                         ];
@@ -340,7 +342,7 @@ class ClientCaseCls
                 return General::setResponse('VALIDATION_ERROR', $validator->errors()->first());
             }
 
-            $user       = Auth::user();
+            $user = Auth::user();
             $clientCase = $this->clientCaseRepository->GetCaseDetails($postData['case_id'], $user->id);
             if (! $clientCase) {
                 return General::setResponse('VALIDATION_ERROR', 'Case not found.');
@@ -379,10 +381,10 @@ class ClientCaseCls
 
             // Create a tracking record in ai_jobs
             $aiJob = AiJob::create([
-                'user_id'  => $user->id,
-                'case_id'  => $clientCase->id,
+                'user_id' => $user->id,
+                'case_id' => $clientCase->id,
                 'job_type' => 'analyze_case',
-                'status'   => 'pending',
+                'status' => 'pending',
                 'attempts' => 0,
             ]);
 
@@ -398,7 +400,7 @@ class ClientCaseCls
             // Auto-trigger background queue worker (no separate worker process needed)
             $this->spawnQueueWorker();
 
-            $response           = General::setResponse('SUCCESS', 'Analysis queued. You will be notified when complete.');
+            $response = General::setResponse('SUCCESS', 'Analysis queued. You will be notified when complete.');
             $response['job_id'] = $aiJob->id;
             $response['case_id'] = $clientCase->id;
             $response['status'] = 'pending';
@@ -427,7 +429,7 @@ class ClientCaseCls
                 return General::setResponse('VALIDATION_ERROR', $validator->errors()->first());
             }
 
-            $user       = Auth::user();
+            $user = Auth::user();
             $clientCase = $this->clientCaseRepository->GetCaseDetails($postData['case_id'], $user->id);
             if (! $clientCase) {
                 return General::setResponse('VALIDATION_ERROR', 'Case not found.');
@@ -440,18 +442,18 @@ class ClientCaseCls
             }
 
             $caseData = $postData['case_data'] ?? [
-                'client_id'        => $clientCase->client_id,
-                'client_alias'     => $clientCase->client_alias ?? 'Client',
+                'client_id' => $clientCase->client_id,
+                'client_alias' => $clientCase->client_alias ?? 'Client',
                 'context_overview' => $clientCase->context_overview ?? '',
-                'case_details'     => ! empty($clientCase->case_details) ? $clientCase->case_details : (object) [],
+                'case_details' => ! empty($clientCase->case_details) ? $clientCase->case_details : (object) [],
             ];
 
             // Create a tracking record in ai_jobs
             $aiJob = AiJob::create([
-                'user_id'  => $user->id,
-                'case_id'  => $clientCase->id,
+                'user_id' => $user->id,
+                'case_id' => $clientCase->id,
                 'job_type' => 'generate_plan',
-                'status'   => 'pending',
+                'status' => 'pending',
                 'attempts' => 0,
             ]);
 
@@ -463,7 +465,7 @@ class ClientCaseCls
                 ?? $clientCase->user_question
                 ?? null;
 
-            if (!empty($userQuestion)) {
+            if (! empty($userQuestion)) {
                 $clientCase->user_question = $userQuestion;
                 $clientCase->save();
             }
@@ -480,10 +482,10 @@ class ClientCaseCls
             // Auto-trigger background queue worker (no separate worker process needed)
             $this->spawnQueueWorker();
 
-            $response            = General::setResponse('SUCCESS', 'Plan generation queued. You will be notified when complete.');
-            $response['job_id']  = $aiJob->id;
+            $response = General::setResponse('SUCCESS', 'Plan generation queued. You will be notified when complete.');
+            $response['job_id'] = $aiJob->id;
             $response['case_id'] = $clientCase->id;
-            $response['status']  = 'pending';
+            $response['status'] = 'pending';
 
             return $response;
         } catch (Exception $e) {
@@ -507,13 +509,13 @@ class ClientCaseCls
                 return General::setResponse('VALIDATION_ERROR', 'Job not found.');
             }
 
-            $response           = General::setResponse('SUCCESS', 'Job status retrieved.');
+            $response = General::setResponse('SUCCESS', 'Job status retrieved.');
             $response['job_id'] = $aiJob->id;
             $response['status'] = $aiJob->status;
             $response['job_type'] = $aiJob->job_type;
-            $response['case_id']   = $aiJob->case_id;
+            $response['case_id'] = $aiJob->case_id;
             $response['client_id'] = $aiJob->client_id;
-            $response['attempts']  = $aiJob->attempts;
+            $response['attempts'] = $aiJob->attempts;
 
             if ($aiJob->isCompleted()) {
                 $response['data'] = $aiJob->result;
@@ -538,7 +540,7 @@ class ClientCaseCls
     {
         try {
             $artisan = base_path('artisan');
-            $phpBin  = PHP_BINARY;
+            $phpBin = PHP_BINARY;
 
             if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
                 // Windows: start /B runs process detached in background
@@ -572,7 +574,7 @@ class ClientCaseCls
                 return General::setResponse('VALIDATION_ERROR', 'No action plan generated for this case yet.');
             }
 
-            $response         = General::setResponse('SUCCESS', 'Case plan retrieved successfully.');
+            $response = General::setResponse('SUCCESS', 'Case plan retrieved successfully.');
             $response['data'] = $case;
 
             return $response;
@@ -592,14 +594,14 @@ class ClientCaseCls
                 return General::setResponse('VALIDATION_ERROR', $validator->errors()->first());
             }
 
-            $rating = (int)$postData['rating'];
+            $rating = (int) $postData['rating'];
             if ($rating < 1 || $rating > 5) {
                 return General::setResponse('VALIDATION_ERROR', 'Rating must be between 1 and 5.');
             }
 
             $user = Auth::user();
             $clientCase = $this->clientCaseRepository->GetCaseDetails($postData['case_id'], $user->id);
-            
+
             if (! $clientCase) {
                 return General::setResponse('VALIDATION_ERROR', 'Case not found.');
             }
@@ -653,13 +655,13 @@ class ClientCaseCls
                 $totalCases = $this->clientCaseRepository->countClientCases($userId, $clientId);
                 $response = General::setResponse('SUCCESS', 'Client ID already in use.');
                 $response['data'] = [
-                    'client_id'      => $clientId,
-                    'is_used'        => true,
-                    'exists'         => true,
-                    'client_alias'   => $existingCase->client_alias,
-                    'total_cases'    => $totalCases,
+                    'client_id' => $clientId,
+                    'is_used' => true,
+                    'exists' => true,
+                    'client_alias' => $existingCase->client_alias,
+                    'total_cases' => $totalCases,
                     'last_case_date' => $existingCase->created_at?->format('Y-m-d H:i:s'),
-                    'message'        => "Client ID '{$clientId}' is already associated with '{$existingCase->client_alias}' ({$totalCases} existing case" . ($totalCases > 1 ? 's' : '') . "). Creating this case will link it to this client's history.",
+                    'message' => "Client ID '{$clientId}' is already associated with '{$existingCase->client_alias}' ({$totalCases} existing case".($totalCases > 1 ? 's' : '')."). Creating this case will link it to this client's history.",
                 ];
 
                 return $response;
@@ -667,13 +669,13 @@ class ClientCaseCls
 
             $response = General::setResponse('SUCCESS', 'Client ID is available.');
             $response['data'] = [
-                'client_id'      => $clientId,
-                'is_used'        => false,
-                'exists'         => false,
-                'client_alias'   => null,
-                'total_cases'    => 0,
+                'client_id' => $clientId,
+                'is_used' => false,
+                'exists' => false,
+                'client_alias' => null,
+                'total_cases' => 0,
                 'last_case_date' => null,
-                'message'        => "Client ID '{$clientId}' is available.",
+                'message' => "Client ID '{$clientId}' is available.",
             ];
 
             return $response;
@@ -688,7 +690,7 @@ class ClientCaseCls
     public function GetPaginatedClientsList($search = null, $perPage = 10, $filters = [])
     {
         try {
-            $clients  = $this->clientRepository->GetPaginatedClients(Auth::id(), $search, $perPage, $filters);
+            $clients = $this->clientRepository->GetPaginatedClients(Auth::id(), $search, $perPage, $filters);
             $response = General::setResponse('SUCCESS', 'Clients retrieved successfully.');
             $response['data'] = $clients;
 
@@ -711,7 +713,7 @@ class ClientCaseCls
 
             DB::beginTransaction();
             $client = $this->clientRepository->StoreOrUpdate(Auth::id(), $postData);
-            
+
             // If client_alias was updated, update existing cases for this client as well
             if (! empty($postData['client_alias']) && ! empty($postData['client_id'])) {
                 DB::table('client_cases')
@@ -770,11 +772,11 @@ class ClientCaseCls
                 return General::setResponse('VALIDATION_ERROR', 'User not authenticated.');
             }
 
-            $clientId    = $postData['client_id'] ?? null;
-            $caseId      = $postData['case_id'] ?? null;
+            $clientId = $postData['client_id'] ?? null;
+            $caseId = $postData['case_id'] ?? null;
             $clientAlias = $postData['client_alias'] ?? null;
-            $focus       = $postData['focus'] ?? null;
-            $limit       = (int) ($postData['limit'] ?? 30);
+            $focus = $postData['focus'] ?? null;
+            $limit = (int) ($postData['limit'] ?? 30);
 
             // Determine language preference
             $locale = $postData['lang'] ?? request()->header('Accept-Language', 'en');
@@ -852,7 +854,7 @@ class ClientCaseCls
                     }
 
                     if (empty($storedSummary) && $cases->isNotEmpty()) {
-                        $caseWithSummary = $cases->first(fn($c) => ! empty($c->client_summary));
+                        $caseWithSummary = $cases->first(fn ($c) => ! empty($c->client_summary));
                         if ($caseWithSummary) {
                             $storedSummary = is_string($caseWithSummary->client_summary)
                                 ? json_decode($caseWithSummary->client_summary, true)
@@ -863,14 +865,14 @@ class ClientCaseCls
 
                 // If stored summary exists, return it immediately without calling AI
                 if (! empty($storedSummary)) {
-                    $response         = General::setResponse('SUCCESS', 'Client cases summary retrieved successfully.');
+                    $response = General::setResponse('SUCCESS', 'Client cases summary retrieved successfully.');
                     $response['data'] = $storedSummary;
                     $response['meta'] = [
-                        'client_id'    => $clientId,
+                        'client_id' => $clientId,
                         'client_alias' => $clientAlias,
-                        'cases_count'  => $cases->count(),
-                        'lang'         => $locale,
-                        'is_stored'    => true,
+                        'cases_count' => $cases->count(),
+                        'lang' => $locale,
+                        'is_stored' => true,
                     ];
 
                     return $response;
@@ -883,29 +885,30 @@ class ClientCaseCls
             }
 
             if ($cases->isEmpty()) {
-                $emptyMsg = $locale === 'fr' 
-                    ? 'Aucun cas précédent trouvé pour ce client.' 
+                $emptyMsg = $locale === 'fr'
+                    ? 'Aucun cas précédent trouvé pour ce client.'
                     : 'No historical cases found for this client.';
 
                 $emptyData = [
-                    'executive_summary'                    => $emptyMsg,
-                    'client_profile_and_evolution'        => 'N/A',
-                    'total_cases_analyzed'                => 0,
-                    'cases_overview'                       => [],
-                    'recurring_patterns_and_objections'   => [],
-                    'client_red_flags'                     => [],
-                    'proven_strategies_and_successes'      => [],
-                    'pitfalls_and_lessons_learned'         => [],
+                    'executive_summary' => $emptyMsg,
+                    'client_profile_and_evolution' => 'N/A',
+                    'total_cases_analyzed' => 0,
+                    'cases_overview' => [],
+                    'recurring_patterns_and_objections' => [],
+                    'client_red_flags' => [],
+                    'proven_strategies_and_successes' => [],
+                    'pitfalls_and_lessons_learned' => [],
                     'strategic_recommendations_for_future' => [],
+                    'lang' => $locale,
                 ];
 
-                $response         = General::setResponse('SUCCESS', 'No cases found to summarize.');
+                $response = General::setResponse('SUCCESS', 'No cases found to summarize.');
                 $response['data'] = $emptyData;
                 $response['meta'] = [
-                    'client_id'    => $clientId,
+                    'client_id' => $clientId,
                     'client_alias' => $clientAlias,
-                    'cases_count'  => 0,
-                    'lang'         => $locale,
+                    'cases_count' => 0,
+                    'lang' => $locale,
                 ];
 
                 return $response;
@@ -917,12 +920,12 @@ class ClientCaseCls
             if (! $isSync) {
                 // Async Queue Mode (matching analyze-case and generate-plan)
                 $aiJob = AiJob::create([
-                    'user_id'   => $user->id,
-                    'case_id'   => $caseId,
+                    'user_id' => $user->id,
+                    'case_id' => $caseId,
                     'client_id' => $clientId,
-                    'job_type'  => 'summarize_cases',
-                    'status'    => 'pending',
-                    'attempts'  => 0,
+                    'job_type' => 'summarize_cases',
+                    'status' => 'pending',
+                    'attempts' => 0,
                 ]);
 
                 SummarizeCasesJob::dispatch(
@@ -939,19 +942,19 @@ class ClientCaseCls
                 // Auto-trigger background queue worker
                 $this->spawnQueueWorker();
 
-                $response              = General::setResponse('SUCCESS', 'Client cases summary queued. You will be notified when complete.');
-                $response['job_id']    = $aiJob->id;
-                $response['job_type']  = 'summarize_cases';
-                $response['status']    = 'pending';
+                $response = General::setResponse('SUCCESS', 'Client cases summary queued. You will be notified when complete.');
+                $response['job_id'] = $aiJob->id;
+                $response['job_type'] = 'summarize_cases';
+                $response['status'] = 'pending';
                 $response['client_id'] = $clientId;
-                $response['case_id']   = $caseId;
+                $response['case_id'] = $caseId;
                 $response['cases_count'] = $cases->count();
 
                 return $response;
             }
 
             $resolvedClientAlias = $clientAlias;
-            $resolvedClientId    = $clientId;
+            $resolvedClientId = $clientId;
 
             $formattedCases = [];
             foreach ($cases as $c) {
@@ -978,61 +981,66 @@ class ClientCaseCls
                 }
 
                 $formattedCases[] = [
-                    'id'               => $c->id,
-                    'case_reference'   => $c->case_reference ?? ('Case #' . $c->id),
-                    'client_id'        => $c->client_id,
-                    'client_alias'     => $c->client_alias,
-                    'date'             => $c->created_at?->format('Y-m-d H:i:s'),
+                    'id' => $c->id,
+                    'case_reference' => $c->case_reference ?? ('Case #'.$c->id),
+                    'client_id' => $c->client_id,
+                    'client_alias' => $c->client_alias,
+                    'date' => $c->created_at?->format('Y-m-d H:i:s'),
                     'context_overview' => $c->context_overview,
-                    'case_details'     => is_array($caseDetails) ? $caseDetails : [],
-                    'ai_analysis'      => is_array($aiAnalysis) ? $aiAnalysis : [],
-                    'action_plan'      => is_array($actionPlan) ? $actionPlan : [],
-                    'plan_rating'      => $c->plan_rating,
-                    'user_question'    => $c->user_question,
+                    'case_details' => is_array($caseDetails) ? $caseDetails : [],
+                    'ai_analysis' => is_array($aiAnalysis) ? $aiAnalysis : [],
+                    'action_plan' => is_array($actionPlan) ? $actionPlan : [],
+                    'plan_rating' => $c->plan_rating,
+                    'user_question' => $c->user_question,
                 ];
             }
 
             $userProfile = method_exists($user, 'getAiBehaviorProfile') ? $user->getAiBehaviorProfile() : '';
 
             $pythonUrl = config('services.pdf_service.base_url');
-            $endpoint  = rtrim($pythonUrl, '/') . '/summarize-client-cases';
+            $endpoint = rtrim($pythonUrl, '/').'/summarize-client-cases';
 
             $payload = [
-                'client_id'    => $resolvedClientId,
+                'client_id' => $resolvedClientId,
                 'client_alias' => $resolvedClientAlias ?? 'Client',
                 'user_profile' => $userProfile,
-                'cases'        => $formattedCases,
-                'lang'         => $locale,
-                'focus'        => $focus,
+                'cases' => $formattedCases,
+                'lang' => $locale,
+                'focus' => $focus,
             ];
 
             Log::info('[ClientCaseCls] Requesting client cases summary from AI (sync)', [
-                'user_id'      => $user->id,
-                'client_id'    => $resolvedClientId,
+                'user_id' => $user->id,
+                'client_id' => $resolvedClientId,
                 'client_alias' => $resolvedClientAlias,
-                'cases_count'  => count($formattedCases),
-                'endpoint'     => $endpoint,
+                'cases_count' => count($formattedCases),
+                'endpoint' => $endpoint,
             ]);
 
             $httpResponse = Http::timeout(240)->withHeaders([
                 'Accept-Language' => $locale,
-                'Content-Type'    => 'application/json',
+                'Content-Type' => 'application/json',
             ])->post($endpoint, $payload);
 
             if (! $httpResponse->successful()) {
                 Log::error('[ClientCaseCls] AI summary endpoint failed', [
                     'status' => $httpResponse->status(),
-                    'body'   => $httpResponse->body(),
+                    'body' => $httpResponse->body(),
                 ]);
 
-                return General::setResponse('OTHER_ERROR', 'AI summarization service request failed (' . $httpResponse->status() . ').');
+                return General::setResponse('OTHER_ERROR', 'AI summarization service request failed ('.$httpResponse->status().').');
             }
 
             $summaryData = $httpResponse->json();
 
             if (isset($summaryData['error'])) {
                 Log::error('[ClientCaseCls] AI service returned error', ['error' => $summaryData['error']]);
+
                 return General::setResponse('OTHER_ERROR', $summaryData['error']);
+            }
+
+            if (is_array($summaryData)) {
+                $summaryData['lang'] = $locale;
             }
 
             // Persist client summary to clients and client_cases tables
@@ -1041,7 +1049,7 @@ class ClientCaseCls
                     ->where('user_id', $user->id)
                     ->where('client_id', $resolvedClientId)
                     ->update([
-                        'ai_summary'         => json_encode($summaryData),
+                        'ai_summary' => json_encode($summaryData),
                         'summary_updated_at' => now(),
                     ]);
 
@@ -1060,13 +1068,13 @@ class ClientCaseCls
                     ]);
             }
 
-            $response         = General::setResponse('SUCCESS', 'Client cases summarized successfully.');
+            $response = General::setResponse('SUCCESS', 'Client cases summarized successfully.');
             $response['data'] = $summaryData;
             $response['meta'] = [
-                'client_id'     => $resolvedClientId,
-                'client_alias'  => $resolvedClientAlias,
-                'cases_count'   => count($formattedCases),
-                'lang'          => $locale,
+                'client_id' => $resolvedClientId,
+                'client_alias' => $resolvedClientAlias,
+                'cases_count' => count($formattedCases),
+                'lang' => $locale,
             ];
 
             return $response;
@@ -1074,7 +1082,7 @@ class ClientCaseCls
         } catch (Exception $e) {
             Log::error('[ClientCaseCls] SummarizeClientCases error', ['error' => $e->getMessage()]);
 
-            return General::setResponse('OTHER_ERROR', 'Failed to generate cases summary: ' . $e->getMessage());
+            return General::setResponse('OTHER_ERROR', 'Failed to generate cases summary: '.$e->getMessage());
         }
     }
 
@@ -1090,8 +1098,8 @@ class ClientCaseCls
                 return General::setResponse('VALIDATION_ERROR', 'Unauthorized.');
             }
 
-            $clientId    = trim((string) ($params['client_id'] ?? $params['clientId'] ?? ''));
-            $caseId      = $params['case_id'] ?? $params['caseId'] ?? null;
+            $clientId = trim((string) ($params['client_id'] ?? $params['clientId'] ?? ''));
+            $caseId = $params['case_id'] ?? $params['caseId'] ?? null;
             $clientAlias = $params['client_alias'] ?? $params['clientAlias'] ?? null;
 
             // Validate client_id if provided
@@ -1141,7 +1149,7 @@ class ClientCaseCls
             // Check client_cases table if not found in clients table
             if (empty($summaryData)) {
                 $cases = $this->clientCaseRepository->getCasesForSummary($user->id, $clientId, $caseId, $clientAlias, 30);
-                $caseWithSummary = $cases->first(fn($c) => ! empty($c->client_summary));
+                $caseWithSummary = $cases->first(fn ($c) => ! empty($c->client_summary));
                 if ($caseWithSummary) {
                     $summaryData = is_string($caseWithSummary->client_summary)
                         ? json_decode($caseWithSummary->client_summary, true)
@@ -1172,10 +1180,10 @@ class ClientCaseCls
 
             $response = General::setResponse('SUCCESS', 'Client summary retrieved for export.');
             $response['data'] = [
-                'summary'      => $summaryData,
-                'client_id'    => $clientId,
+                'summary' => $summaryData,
+                'client_id' => $clientId,
                 'client_alias' => $clientAlias ?? 'Client',
-                'total_cases'  => $totalCases,
+                'total_cases' => $totalCases,
             ];
 
             return $response;

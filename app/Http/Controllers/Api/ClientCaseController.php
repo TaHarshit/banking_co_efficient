@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Api\ClientCaseCls;
-use Illuminate\Http\Request;
 use App\General\General;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class ClientCaseController extends Controller
@@ -21,93 +21,114 @@ class ClientCaseController extends Controller
     {
         $postData = General::stripRequest($request->all());
         $data = $this->clientCaseCls->CreateCase($postData);
+
         return get_response($request, $data);
     }
 
     public function index(Request $request)
     {
-        $search   = $request->query('search');
-        $rating   = $request->query('rating');
+        $search = $request->query('search');
+        $rating = $request->query('rating');
         $clientId = $request->query('client_id');
-        
+
         $date = $request->query('date');
-        if ($date === 'null' || $date === 'undefined') $date = null;
+        if ($date === 'null' || $date === 'undefined') {
+            $date = null;
+        }
 
         $filters = [
-            'date'        => $date,
+            'date' => $date,
             'rating_from' => $request->query('rating_from') ?? $request->query('from_rating') ?? $request->query('min_rating'),
-            'rating_to'   => $request->query('rating_to') ?? $request->query('to_rating') ?? $request->query('max_rating'),
-            'from_date'   => $request->query('from_date') ?? $request->query('date_from') ?? $request->query('start_date'),
-            'to_date'     => $request->query('to_date') ?? $request->query('date_to') ?? $request->query('end_date'),
+            'rating_to' => $request->query('rating_to') ?? $request->query('to_rating') ?? $request->query('max_rating'),
+            'from_date' => $request->query('from_date') ?? $request->query('date_from') ?? $request->query('start_date'),
+            'to_date' => $request->query('to_date') ?? $request->query('date_to') ?? $request->query('end_date'),
         ];
-        
-        if ($filters['from_date'] === 'null' || $filters['from_date'] === 'undefined') $filters['from_date'] = null;
-        if ($filters['to_date'] === 'null' || $filters['to_date'] === 'undefined') $filters['to_date'] = null;
 
-        $data     = $this->clientCaseCls->GetCases($search, $rating, $clientId, $filters);
+        if ($filters['from_date'] === 'null' || $filters['from_date'] === 'undefined') {
+            $filters['from_date'] = null;
+        }
+        if ($filters['to_date'] === 'null' || $filters['to_date'] === 'undefined') {
+            $filters['to_date'] = null;
+        }
+
+        $data = $this->clientCaseCls->GetCases($search, $rating, $clientId, $filters);
+
         return get_response($request, $data);
     }
 
     public function clients(Request $request)
     {
         $search = $request->query('search');
-        $date   = $request->query('date');
-        $data   = $this->clientCaseCls->GetClientsDropdown($search, $date);
+        $date = $request->query('date');
+        $data = $this->clientCaseCls->GetClientsDropdown($search, $date);
+
         return get_response($request, $data);
     }
 
     public function getClientsList(Request $request)
     {
-        $search  = $request->query('search');
+        $search = $request->query('search');
         $perPage = (int) ($request->query('per_page', 10));
-        
+
         $date = $request->query('date');
-        if ($date === 'null' || $date === 'undefined') $date = null;
+        if ($date === 'null' || $date === 'undefined') {
+            $date = null;
+        }
 
         $filters = [
-            'date'      => $date,
+            'date' => $date,
             'from_date' => $request->query('from_date') ?? $request->query('date_from') ?? $request->query('start_date'),
-            'to_date'   => $request->query('to_date') ?? $request->query('date_to') ?? $request->query('end_date'),
+            'to_date' => $request->query('to_date') ?? $request->query('date_to') ?? $request->query('end_date'),
         ];
 
-        if ($filters['from_date'] === 'null' || $filters['from_date'] === 'undefined') $filters['from_date'] = null;
-        if ($filters['to_date'] === 'null' || $filters['to_date'] === 'undefined') $filters['to_date'] = null;
+        if ($filters['from_date'] === 'null' || $filters['from_date'] === 'undefined') {
+            $filters['from_date'] = null;
+        }
+        if ($filters['to_date'] === 'null' || $filters['to_date'] === 'undefined') {
+            $filters['to_date'] = null;
+        }
 
-        $data    = $this->clientCaseCls->GetPaginatedClientsList($search, $perPage, $filters);
+        $data = $this->clientCaseCls->GetPaginatedClientsList($search, $perPage, $filters);
+
         return get_response($request, $data);
     }
 
     public function saveClient(Request $request)
     {
         $postData = General::stripRequest($request->all());
-        $data     = $this->clientCaseCls->SaveClient($postData);
+        $data = $this->clientCaseCls->SaveClient($postData);
+
         return get_response($request, $data);
     }
 
-    public function deleteClient($id = null, Request $request = null)
+    public function deleteClient($id = null, ?Request $request = null)
     {
-        $request  = $request ?? request();
+        $request = $request ?? request();
         $clientId = $id ?? ($request->input('client_id') ?? $request->input('id'));
-        $data     = $this->clientCaseCls->DeleteClient($clientId);
+        $data = $this->clientCaseCls->DeleteClient($clientId);
+
         return get_response($request, $data);
     }
 
     public function checkClientId(Request $request)
     {
         $clientId = $request->input('client_id') ?? $request->query('client_id');
-        $data     = $this->clientCaseCls->CheckClientId($clientId);
+        $data = $this->clientCaseCls->CheckClientId($clientId);
+
         return get_response($request, $data);
     }
 
     public function show($id, Request $request)
     {
         $data = $this->clientCaseCls->GetCaseDetails($id);
+
         return get_response($request, $data);
     }
 
     public function destroy($id, Request $request)
     {
         $data = $this->clientCaseCls->DeleteCase($id);
+
         return get_response($request, $data);
     }
 
@@ -122,10 +143,11 @@ class ClientCaseController extends Controller
         }
 
         $businessId = $request->user()?->business_id;
-        if (!$businessId) {
+        if (! $businessId) {
             $businessId = $request->query('business_id') ?? $request->header('business_id') ?? $request->header('business-id');
         }
         $data = $this->clientCaseCls->GetCaseStudySections($locale, $businessId);
+
         return get_response($request, $data);
     }
 
@@ -133,6 +155,7 @@ class ClientCaseController extends Controller
     {
         $postData = General::stripRequest($request->all());
         $data = $this->clientCaseCls->AnalyzeCase($postData);
+
         return get_response($request, $data);
     }
 
@@ -140,12 +163,14 @@ class ClientCaseController extends Controller
     {
         $postData = General::stripRequest($request->all());
         $data = $this->clientCaseCls->GeneratePlan($postData);
+
         return get_response($request, $data);
     }
 
     public function getAiJobStatus($jobId, Request $request)
     {
         $data = $this->clientCaseCls->GetAiJobStatus($jobId);
+
         return get_response($request, $data);
     }
 
@@ -166,6 +191,7 @@ class ClientCaseController extends Controller
         }
 
         $data = $this->clientCaseCls->SummarizeClientCases($params);
+
         return get_response($request, $data);
     }
 
@@ -188,25 +214,27 @@ class ClientCaseController extends Controller
         }
 
         $result = $this->clientCaseCls->GetClientSummaryForExport($params);
-        if (!isset($result['code']) || $result['code'] !== 200 || empty($result['data'])) {
+        if (! isset($result['code']) || $result['code'] !== 200 || empty($result['data'])) {
             return get_response($request, $result);
         }
 
         $summaryData = $result['data']['summary'];
         $clientAlias = $result['data']['client_alias'] ?? 'Client';
-        $clientId    = $result['data']['client_id'] ?? null;
-        $totalCases  = $result['data']['total_cases'] ?? 0;
+        $clientId = $result['data']['client_id'] ?? null;
+        $totalCases = $result['data']['total_cases'] ?? 0;
+
+        app()->setLocale($this->resolvePdfLocale($request, is_array($summaryData) ? $summaryData : []));
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.client-summary', [
-            'summary'     => $summaryData,
+            'summary' => $summaryData,
             'clientAlias' => $clientAlias,
-            'clientId'    => $clientId,
-            'totalCases'  => $totalCases,
+            'clientId' => $clientId,
+            'totalCases' => $totalCases,
             'generatedAt' => now(),
         ])->setOption('isRemoteEnabled', true);
 
         $cleanAlias = preg_replace('/[^A-Za-z0-9_\-]/', '_', $clientAlias);
-        $fileName = 'Client_Summary_' . $cleanAlias . '.pdf';
+        $fileName = 'Client_Summary_'.$cleanAlias.'.pdf';
 
         // If direct file download requested (?download=1 or ?download=true)
         $isDownload = filter_var($params['download'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -215,15 +243,15 @@ class ClientCaseController extends Controller
         }
 
         $pdfContent = $pdf->output();
-        $base64Pdf  = base64_encode($pdfContent);
+        $base64Pdf = base64_encode($pdfContent);
 
         $apiResponse = General::setResponse('SUCCESS', 'Client summary PDF generated successfully.');
         $apiResponse['data'] = [
-            'client_id'    => $clientId,
+            'client_id' => $clientId,
             'client_alias' => $clientAlias,
-            'file_name'    => $fileName,
-            'pdf_base64'   => $base64Pdf,
-            'summary'      => $summaryData,
+            'file_name' => $fileName,
+            'pdf_base64' => $base64Pdf,
+            'summary' => $summaryData,
         ];
 
         return get_response($request, $apiResponse);
@@ -236,7 +264,7 @@ class ClientCaseController extends Controller
     {
         $response = $this->clientCaseCls->GetCasePlanForExport($id);
 
-        if (!isset($response['code']) || $response['code'] !== 200 || !isset($response['data'])) {
+        if (! isset($response['code']) || $response['code'] !== 200 || ! isset($response['data'])) {
             return get_response($request, $response);
         }
 
@@ -256,7 +284,7 @@ class ClientCaseController extends Controller
             $plan = json_decode($plan, true);
         }
 
-        if (!is_array($plan)) {
+        if (! is_array($plan)) {
             $plan = [];
         }
 
@@ -266,13 +294,15 @@ class ClientCaseController extends Controller
             $caseDetails = is_array($decodedCaseDetails) ? $decodedCaseDetails : [];
         }
 
-        if (!is_array($caseDetails)) {
+        if (! is_array($caseDetails)) {
             $caseDetails = [];
         }
 
+        app()->setLocale($this->resolvePdfLocale($request, $plan));
+
         $caseImages = array_merge(
-            $this->extractCaseImages($caseDetails, 'Case Details'),
-            $this->extractCaseImages($plan, 'Action Plan')
+            $this->extractCaseImages($caseDetails, __('pdf.case_details')),
+            $this->extractCaseImages($plan, __('pdf.action_plan'))
         );
         $caseImages = $this->dedupeCaseImages($caseImages);
 
@@ -296,10 +326,46 @@ class ClientCaseController extends Controller
         $apiResponse = \App\General\General::setResponse('SUCCESS', 'PDF generated successfully.');
         $apiResponse['data'] = [
             'pdf_base64' => $base64Pdf,
-            'file_name' => 'Action_Plan_' . ($case->client_alias ?? 'Case') . '.pdf'
+            'file_name' => 'Action_Plan_'.($case->client_alias ?? 'Case').'.pdf',
         ];
 
         return get_response($request, $apiResponse);
+    }
+
+    /**
+     * Resolve the PDF language: stored generation language, then detected content language, then request language.
+     *
+     * @param  array<string, mixed>  $content
+     */
+    private function resolvePdfLocale(Request $request, array $content): string
+    {
+        $locale = $content['lang']
+            ?? $this->detectContentLocale($content)
+            ?? $request->input('lang', $request->header('Accept-Language', 'en'));
+
+        return str_starts_with(strtolower((string) $locale), 'fr') ? 'fr' : 'en';
+    }
+
+    /**
+     * Guess whether generated content is French or English by counting common stop words.
+     *
+     * @param  array<string, mixed>  $content
+     */
+    private function detectContentLocale(array $content): ?string
+    {
+        $text = collect(\Illuminate\Support\Arr::flatten($content))
+            ->filter(fn ($value) => is_string($value) && ! preg_match('/^(data:|https?:\/\/)/i', $value))
+            ->implode(' ');
+        $text = mb_strtolower(mb_substr($text, 0, 5000));
+
+        $frenchHits = preg_match_all('/\b(le|la|les|des|du|une|est|et|pour|avec|dans|que|qui|sur|aux|pas|vous|nous)\b/u', $text);
+        $englishHits = preg_match_all('/\b(the|and|is|for|with|to|of|that|are|be|this|not|which|you|your|will)\b/u', $text);
+
+        if ($frenchHits + $englishHits < 5) {
+            return null;
+        }
+
+        return $frenchHits > $englishHits ? 'fr' : 'en';
     }
 
     /**
@@ -315,13 +381,14 @@ class ClientCaseController extends Controller
                 // If it is directly an image source
                 if ($this->isImageSource($node, $imageGroup)) {
                     $src = $this->normalizeImageSource($node);
-                    if ($src && !isset($seen[$src]) && !$this->isCoverOrPageOneImage($src)) {
+                    if ($src && ! isset($seen[$src]) && ! $this->isCoverOrPageOneImage($src)) {
                         $seen[$src] = true;
                         $images[] = [
                             'label' => $label !== '' ? $label : 'Image',
                             'src' => $src,
                         ];
                     }
+
                     return;
                 }
 
@@ -329,7 +396,7 @@ class ClientCaseController extends Controller
                 if (preg_match_all('/(https?:\/\/[^\s\)\],"\';<]+?\.(?:png|jpe?g|gif|webp|bmp|svg)(?:\?.*)?)/i', $node, $matches)) {
                     foreach ($matches[1] as $embeddedUrl) {
                         $src = $this->normalizeImageSource($embeddedUrl);
-                        if ($src && !isset($seen[$src]) && !$this->isCoverOrPageOneImage($src)) {
+                        if ($src && ! isset($seen[$src]) && ! $this->isCoverOrPageOneImage($src)) {
                             $seen[$src] = true;
                             $images[] = [
                                 'label' => $label !== '' ? $label : 'Image',
@@ -338,10 +405,11 @@ class ClientCaseController extends Controller
                         }
                     }
                 }
+
                 return;
             }
 
-            if (!is_array($node)) {
+            if (! is_array($node)) {
                 return;
             }
 
@@ -349,10 +417,10 @@ class ClientCaseController extends Controller
             foreach ($node as $key => $child) {
                 $childLabel = $label;
                 if ($isList) {
-                    $childLabel = trim($label . ' ' . ((int) $key + 1));
+                    $childLabel = trim($label.' '.((int) $key + 1));
                 } else {
                     $prettyKey = $this->humanizeFieldName((string) $key);
-                    $childLabel = $label !== '' ? ($label . ' - ' . $prettyKey) : $prettyKey;
+                    $childLabel = $label !== '' ? ($label.' - '.$prettyKey) : $prettyKey;
                 }
 
                 $childImageGroup = $imageGroup || $this->isImageFieldName((string) $key);
@@ -397,10 +465,10 @@ class ClientCaseController extends Controller
         // Try to see if it is a local file path or relative URL first.
         // e.g. "storage/..." or "/storage/..." or public path
         $cleanPath = ltrim(parse_url($value, PHP_URL_PATH) ?? $value, '/');
-        
+
         // If it starts with storage/
         if (str_starts_with($cleanPath, 'storage/')) {
-            $realPath = storage_path('app/public/' . substr($cleanPath, 8));
+            $realPath = storage_path('app/public/'.substr($cleanPath, 8));
             if (file_exists($realPath)) {
                 return $this->base64EncodeImage($realPath);
             }
@@ -420,7 +488,7 @@ class ClientCaseController extends Controller
                 $relativeUrl = substr($value, strlen($appUrl));
                 $cleanRelative = ltrim(parse_url($relativeUrl, PHP_URL_PATH) ?? $relativeUrl, '/');
                 if (str_starts_with($cleanRelative, 'storage/')) {
-                    $realPath = storage_path('app/public/' . substr($cleanRelative, 8));
+                    $realPath = storage_path('app/public/'.substr($cleanRelative, 8));
                     if (file_exists($realPath)) {
                         return $this->base64EncodeImage($realPath);
                     }
@@ -440,22 +508,25 @@ class ClientCaseController extends Controller
                     ],
                     'http' => [
                         'timeout' => 5, // 5 seconds timeout
-                        'header' => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)\r\n"
-                    ]
+                        'header' => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)\r\n",
+                    ],
                 ]);
                 $data = @file_get_contents($value, false, $ctx);
                 if ($data !== false) {
                     $compressed = $this->compressImage($data);
                     if ($compressed !== null) {
-                        return 'data:image/jpeg;base64,' . base64_encode($compressed);
+                        return 'data:image/jpeg;base64,'.base64_encode($compressed);
                     }
-                    
+
                     $type = 'png';
                     if (preg_match('/\.(jpe?g|gif|webp|bmp|svg)/i', $value, $matches)) {
                         $type = strtolower($matches[1]);
-                        if ($type === 'jpg') $type = 'jpeg';
+                        if ($type === 'jpg') {
+                            $type = 'jpeg';
+                        }
                     }
-                    return 'data:image/' . $type . ';base64,' . base64_encode($data);
+
+                    return 'data:image/'.$type.';base64,'.base64_encode($data);
                 }
             } catch (\Exception $e) {
                 // Ignore exception and fallback
@@ -472,18 +543,20 @@ class ClientCaseController extends Controller
             if ($data !== false) {
                 $compressed = $this->compressImage($data);
                 if ($compressed !== null) {
-                    return 'data:image/jpeg;base64,' . base64_encode($compressed);
+                    return 'data:image/jpeg;base64,'.base64_encode($compressed);
                 }
-                
+
                 $type = pathinfo($path, PATHINFO_EXTENSION);
                 if (strtolower($type) === 'jpg') {
                     $type = 'jpeg';
                 }
-                return 'data:image/' . strtolower($type) . ';base64,' . base64_encode($data);
+
+                return 'data:image/'.strtolower($type).';base64,'.base64_encode($data);
             }
         } catch (\Exception $e) {
             // Fallback
         }
+
         return url(str_replace(public_path(), '', $path));
     }
 
@@ -493,12 +566,12 @@ class ClientCaseController extends Controller
     private function compressImage(string $imageData): ?string
     {
         try {
-            if (!extension_loaded('gd') && !function_exists('imagecreatefromstring')) {
+            if (! extension_loaded('gd') && ! function_exists('imagecreatefromstring')) {
                 return null;
             }
-            
+
             $image = @imagecreatefromstring($imageData);
-            if (!$image) {
+            if (! $image) {
                 return null;
             }
 
@@ -509,27 +582,27 @@ class ClientCaseController extends Controller
             $maxWidth = 500;
             if ($width > $maxWidth) {
                 $newWidth = $maxWidth;
-                $newHeight = (int)($height * ($maxWidth / $width));
+                $newHeight = (int) ($height * ($maxWidth / $width));
             } else {
                 $newWidth = $width;
                 $newHeight = $height;
             }
 
             $resizedImage = imagecreatetruecolor($newWidth, $newHeight);
-            
+
             // Fill background with white (handles transparency conversion to JPEG beautifully)
             $white = imagecolorallocate($resizedImage, 255, 255, 255);
             imagefill($resizedImage, 0, 0, $white);
-            
+
             imagecopyresampled($resizedImage, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
-            
+
             ob_start();
             imagejpeg($resizedImage, null, 70); // Output as JPEG with 70% quality (excellent ratio)
             $compressedData = ob_get_clean();
-            
+
             imagedestroy($resizedImage);
             imagedestroy($image);
-            
+
             return $compressedData;
         } catch (\Exception $e) {
             return null;
@@ -545,6 +618,7 @@ class ClientCaseController extends Controller
         }
 
         $value = str_replace(['_', '-'], ' ', $value);
+
         return ucwords($value);
     }
 
@@ -574,7 +648,7 @@ class ClientCaseController extends Controller
         if (is_string($value)) {
             // Remove: (Image: http://...) or (Images: http://...)
             $value = preg_replace('/\s*\(Images?:\s*https?:\/\/[^\s\)]+?\.(?:png|jpe?g|gif|webp|bmp|svg)(?:\?.*)?\)/i', '', $value);
-            
+
             // Remove: [Images: http://...] or [Image: http://...]
             $value = preg_replace('/\s*\[Images?:\s*https?:\/\/[^\s\]]+?\.(?:png|jpe?g|gif|webp|bmp|svg)(?:\?.*)?\]/i', '', $value);
 
@@ -605,6 +679,7 @@ class ClientCaseController extends Controller
     private function isCoverOrPageOneImage(string $url): bool
     {
         $lower = strtolower($url);
+
         return str_contains($lower, 'page_1_')
             || str_contains($lower, 'page_2_')
             || str_contains($lower, 'page_1.')
@@ -617,6 +692,7 @@ class ClientCaseController extends Controller
     {
         $postData = General::stripRequest($request->all());
         $data = $this->clientCaseCls->RatePlan($postData);
+
         return get_response($request, $data);
     }
 }
