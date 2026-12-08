@@ -971,7 +971,6 @@ def fetch_page_chunks_direct_from_pdf(source_file: str, page_num: int) -> list[d
     Directly extract page text from original PDF file on disk.
     Acts as a 100% reliable fallback whenever chunks.json or Qdrant
     do not have chunks for the requested page number.
-    Also handles the 2-page book frontmatter offset (PDF page = printed book page + 2).
     """
     if not HAS_FITZ:
         return []
@@ -990,48 +989,38 @@ def fetch_page_chunks_direct_from_pdf(source_file: str, page_num: int) -> list[d
             doc = fitz.open(pdf_path)
             total_doc_pages = len(doc)
 
-            # The book has a 2-page frontmatter offset: PDF physical page = Book printed page + 2.
-            # If user asks for page N, we check:
-            # 1. Physical PDF page N (which is Book page N - 2)
-            # 2. Physical PDF page N + 2 (which is Book printed page N)
-            pages_to_check = [page_num]
-            if page_num + 2 <= total_doc_pages and (page_num + 2) not in pages_to_check:
-                pages_to_check.append(page_num + 2)
+            p = page_num
+            p_idx = p - 1  # 0-indexed in PyMuPDF
+            if 0 <= p_idx < total_doc_pages:
+                text = doc[p_idx].get_text("text").strip()
+                if text and len(text) >= 15:
+                    ch_name = ""
+                    sec_name = ""
+                    for c_name, c_info in BOOK_TOC_CATALOGUE.get(c_file, {}).items():
+                        if c_info.get("start_page", 0) <= p:
+                            ch_name = c_name
+                            for s_name, s_p in c_info.get("sections", {}).items():
+                                if s_p <= p:
+                                    sec_name = s_name
 
-            for p in pages_to_check:
-                p_idx = p - 1  # 0-indexed in PyMuPDF
-                if 0 <= p_idx < total_doc_pages:
-                    text = doc[p_idx].get_text("text").strip()
-                    if text and len(text) >= 15:
-                        ch_name = ""
-                        sec_name = ""
-                        for c_name, c_info in BOOK_TOC_CATALOGUE.get(c_file, {}).items():
+                    if c_file in TOC_DATA and "chapters" in TOC_DATA[c_file]:
+                        for c_name, c_info in TOC_DATA[c_file]["chapters"].items():
                             if c_info.get("start_page", 0) <= p:
                                 ch_name = c_name
                                 for s_name, s_p in c_info.get("sections", {}).items():
                                     if s_p <= p:
                                         sec_name = s_name
 
-                        if c_file in TOC_DATA and "chapters" in TOC_DATA[c_file]:
-                            for c_name, c_info in TOC_DATA[c_file]["chapters"].items():
-                                if c_info.get("start_page", 0) <= p:
-                                    ch_name = c_name
-                                    for s_name, s_p in c_info.get("sections", {}).items():
-                                        if s_p <= p:
-                                            sec_name = s_name
-
-                        book_page_note = f" (Book Page {p - 2})" if p >= 3 else ""
-                        results.append({
-                            "id": f"direct_pdf_{c_file}_{p}",
-                            "source": c_file,
-                            "page": p,
-                            "chapter": ch_name,
-                            "section": sec_name,
-                            "images": [f"{c_file}_page_{p}_snapshot.png"],
-                            "text": text,
-                            "is_direct_pdf": True,
-                            "book_page_note": book_page_note
-                        })
+                    results.append({
+                        "id": f"direct_pdf_{c_file}_{p}",
+                        "source": c_file,
+                        "page": p,
+                        "chapter": ch_name,
+                        "section": sec_name,
+                        "images": [f"{c_file}_page_{p}_snapshot.png"],
+                        "text": text,
+                        "is_direct_pdf": True,
+                    })
             doc.close()
             if results:
                 break
@@ -2792,8 +2781,7 @@ def process_question(query: str, history: list = [], target_lang: str | None = N
             imgs_str = ", ".join([f"{AI_IMAGE_BASE_URL}/images/{img}" for img in valid_imgs]) if valid_imgs else "None"
             
             # Build rich source header with chapter/section info
-            book_page_note = chunk.get("book_page_note", "")
-            source_header = f"[Page: {page}{book_page_note}"
+            source_header = f"[Page: {page}"
             if chapter:
                 source_header += f" | Chapter: {chapter}"
             if section:
@@ -2826,7 +2814,7 @@ For greetings or conversational interactions (e.g., "Hi", "Hello", "How are you?
 [INSTRUCTIONS FOR ANSWERING]
 1. Answer the user's question using the Context and Table of Contents provided below.
 2. STRICT GROUNDING: Answer ONLY using facts and information present in the Context and Table of Contents. NEVER invent or hallucinate principles, methods, or details from outside knowledge. If the answer is not in the document, clearly say "I cannot find the answer to that in the document."
-3. SPECIFIC PAGE LOOKUP: If the user asks about a specific page (e.g. "Look at page 259", "What is on page X?", "Page no 417"), focus directly on the context provided for that page and explain what it covers, citing the page number clearly (e.g., p.259 or p.417). If a concept, list, or sentence continues onto the next page, read the context for the next page as well to provide a complete answer. If both physical PDF page and book printed page numbers are shown in the headers, explain the content clearly and mention both numbers for clarity.
+3. SPECIFIC PAGE LOOKUP: If the user asks about a specific page (e.g. "Look at page 259", "What is on page X?", "Page no 417"), focus directly on the context provided for that page and explain what it covers, citing the page number clearly (e.g., p.259 or p.417). If a concept, list, or sentence continues onto the next page, read the context for the next page as well to provide a complete answer.
 4. Be flexible with wording. If the user searches for a chapter using only a few words or partial names, match it to the closest chapter in the Context or Table of Contents.
 5. For structural questions (e.g., "What are the subsections of Chapter X?", "What is the name of Chapter 2?", "What chapters are there?"), use the [BOOK TABLE OF CONTENTS] above AND the [Chapter] and [Section] metadata tags in the Context to give a complete answer.
 6. INLINE CITATIONS: When referencing specific information from the document, include inline citations in the format (Chapter Name, p.XX) or (p.XX) ONLY IF XX is a valid, specific page number greater than 1 (e.g., p.2, p.5). NEVER cite page 1, p.1, or (p.1). If the page number is 1, missing, or unknown, do NOT include any page citation in your answer.

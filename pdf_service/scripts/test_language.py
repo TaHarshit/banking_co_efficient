@@ -179,9 +179,9 @@ class TestLanguageLogic(unittest.TestCase):
             self.assertNotIn("Page 1", item["chapter"])
             self.assertNotEqual(item["chapter"], "413")
 
-        self.assertEqual(en_res[0]["page_no"], 405)
-        self.assertEqual(en_res[1]["page_no"], 405)
-        self.assertEqual(en_res[2]["page_no"], 245)
+        self.assertEqual(en_res[0]["page_no"], 403)
+        self.assertEqual(en_res[1]["page_no"], 403)
+        self.assertEqual(en_res[2]["page_no"], 243)
         self.assertEqual(en_res[3]["page_no"], 413)
 
         # 2. French - normalisation
@@ -214,29 +214,29 @@ class TestLanguageLogic(unittest.TestCase):
             self.assertEqual(item["page_no"], item["page"])
             self.assertNotIn("Page 1", item["chapter"])
 
-        self.assertEqual(fr_res[0]["page_no"], 361)
-        self.assertEqual(fr_res[1]["page_no"], 405)
-        self.assertEqual(fr_res[2]["page_no"], 245)
+        self.assertEqual(fr_res[0]["page_no"], 359)
+        self.assertEqual(fr_res[1]["page_no"], 403)
+        self.assertEqual(fr_res[2]["page_no"], 243)
 
     def test_all_chapters_page_mapping(self):
         # Verify every chapter resolves to its authentic starting page (> 2) in both EN and FR
         en_chapters = [
-            ("Introduction", 17),
-            ("Chapter 1", 37),
-            ("Chapter 2", 69),
-            ("Chapter 3", 113),
-            ("Chapter 4", 145),
-            ("Chapter 5", 181),
-            ("Chapter 6", 213),
-            ("Chapter 7", 245),
-            ("Chapter 8", 299),
-            ("Chapter 9", 331),
-            ("Chapter 10", 361),
-            ("Chapter 11", 405),
-            ("Chapter 11 bis", 429),
-            ("Chapter 12", 451),
-            ("Chapter 13", 467),
-            ("Chapter 14", 485),
+            ("Introduction", 15),
+            ("Chapter 1", 35),
+            ("Chapter 2", 67),
+            ("Chapter 3", 111),
+            ("Chapter 4", 143),
+            ("Chapter 5", 179),
+            ("Chapter 6", 211),
+            ("Chapter 7", 243),
+            ("Chapter 8", 297),
+            ("Chapter 9", 329),
+            ("Chapter 10", 359),
+            ("Chapter 11", 403),
+            ("Chapter 11 bis", 427),
+            ("Chapter 12", 449),
+            ("Chapter 13", 465),
+            ("Chapter 14", 483),
         ]
         for ch_label, expected_page in en_chapters:
             raw = [{"chapter": ch_label, "title": ch_label, "time": "10 mins", "reason": "Test"}]
@@ -245,22 +245,22 @@ class TestLanguageLogic(unittest.TestCase):
             self.assertGreater(norm[0]["page_no"], 2)
 
         fr_chapters = [
-            ("Introduction", 17),
-            ("Chapitre 1", 37),
-            ("Chapitre 2", 69),
-            ("Chapitre 3", 113),
-            ("Chapitre 4", 145),
-            ("Chapitre 5", 181),
-            ("Chapitre 6", 213),
-            ("Chapitre 7", 245),
-            ("Chapitre 8", 299),
-            ("Chapitre 9", 331),
-            ("Chapitre 10", 361),
-            ("Chapitre 11", 405),
-            ("Chapitre 11 bis", 429),
-            ("Chapitre 12", 451),
-            ("Chapitre 13", 467),
-            ("Chapitre 14", 485),
+            ("Introduction", 15),
+            ("Chapitre 1", 35),
+            ("Chapitre 2", 67),
+            ("Chapitre 3", 111),
+            ("Chapitre 4", 143),
+            ("Chapitre 5", 179),
+            ("Chapitre 6", 211),
+            ("Chapitre 7", 243),
+            ("Chapitre 8", 297),
+            ("Chapitre 9", 329),
+            ("Chapitre 10", 359),
+            ("Chapitre 11", 403),
+            ("Chapitre 11 bis", 427),
+            ("Chapitre 12", 449),
+            ("Chapitre 13", 465),
+            ("Chapitre 14", 483),
         ]
         for ch_label, expected_page in fr_chapters:
             raw = [{"chapter": ch_label, "title": ch_label, "time": "10 mins", "reason": "Test"}]
