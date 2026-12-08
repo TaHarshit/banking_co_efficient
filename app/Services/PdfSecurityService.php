@@ -34,7 +34,7 @@ class PdfSecurityService
     ): array {
         $timestamp = $timestamp ?? now()->format('Y-m-d H:i:s');
         $appVersion = $appVersion ?: '1.0.0';
-        $userDisplayId = 'U' . $user->id;
+        $userDisplayId = 'U'.$user->id;
         $lang = strtoupper($book->lang ?? 'EN');
 
         $displayText = sprintf(
@@ -133,40 +133,13 @@ class PdfSecurityService
 
         $creator = $this->escapePdfString(config('app.name', 'NegoMaster Security Engine'));
         $producer = $this->escapePdfString(sprintf('SecurityEngine v1.0 (Token: %s)', $metadata['tracking_token'] ?? 'N/A'));
-        $creationDate = 'D:' . date('YmdHis');
+        $creationDate = 'D:'.date('YmdHis');
 
-        // Check if an /Info dictionary already exists
-        if (preg_match('/\/Info\s+(\d+)\s+(\d+)\s+R/', $pdfContent, $matches)) {
-            $objNum = $matches[1];
-            $genNum = $matches[2];
-
-            // Build new Info object
-            $infoObject = sprintf(
-                "%d %d obj\n<<\n/Title (%s)\n/Author (%s)\n/Subject (%s)\n/Keywords (%s)\n/Creator (%s)\n/Producer (%s)\n/CreationDate (%s)\n/ModDate (%s)\n>>\nendobj\n",
-                $objNum,
-                $genNum,
-                $title,
-                $author,
-                $subject,
-                $keywords,
-                $creator,
-                $producer,
-                $creationDate,
-                $creationDate
-            );
-
-            // Replace existing Info object if found, or append updated object before EOF
-            $pattern = sprintf('/%d\s+%d\s+obj\s*<<.*?>>\s*endobj/s', $objNum, $genNum);
-            if (preg_match($pattern, $pdfContent)) {
-                return preg_replace($pattern, trim($infoObject), $pdfContent, 1);
-            }
-        }
-
-        // If no existing /Info object reference was cleanly replaced, append updated Info block
+        // Never mutate existing bytes in-place (shifting byte offsets corrupts PDF xref tables
+        // and breaks Linearized / Fast Web View loading). Append metadata at EOF instead.
         $newObjNum = 99999;
-        $infoBlock = sprintf(
-            "\n%d 0 obj\n<<\n/Title (%s)\n/Author (%s)\n/Subject (%s)\n/Keywords (%s)\n/Creator (%s)\n/Producer (%s)\n/CreationDate (%s)\n/ModDate (%s)\n>>\nendobj\n",
-            $newObjNum,
+        $infoBody = sprintf(
+            "<<\n/Title (%s)\n/Author (%s)\n/Subject (%s)\n/Keywords (%s)\n/Creator (%s)\n/Producer (%s)\n/CreationDate (%s)\n/ModDate (%s)\n>>",
             $title,
             $author,
             $subject,
@@ -177,15 +150,59 @@ class PdfSecurityService
             $creationDate
         );
 
-        if (preg_match('/trailer\s*<<([^>]*)>>/s', $pdfContent, $trailerMatches)) {
-            $existingTrailer = $trailerMatches[1];
-            if (!str_contains($existingTrailer, '/Info')) {
-                $newTrailer = 'trailer << ' . trim($existingTrailer) . ' /Info ' . $newObjNum . " 0 R >>\n";
-                $pdfContent = preg_replace('/trailer\s*<<.*?>>/s', $newTrailer, $pdfContent, 1);
+        $tail = strlen($pdfContent) > 4096 ? substr($pdfContent, -4096) : $pdfContent;
+        $head = strlen($pdfContent) > 4096 ? substr($pdfContent, 0, 4096) : $pdfContent;
+
+        // Classic xref PDF with startxref: append a valid PDF incremental update
+        if (
+            preg_match('/startxref\s+(\d+)\s+%%EOF/s', $tail, $xrefMatch)
+            && ! str_contains($tail, '/Type/XRef')
+            && ! str_contains($tail, '/Type /XRef')
+        ) {
+            $prevStartXref = $xrefMatch[1];
+            $rootRef = null;
+            if (preg_match('/\/Root\s+(\d+\s+\d+\s+R)/', $tail, $rootMatch)) {
+                $rootRef = $rootMatch[1];
+            } elseif (preg_match('/\/Root\s+(\d+\s+\d+\s+R)/', $head, $rootMatch)) {
+                $rootRef = $rootMatch[1];
+            }
+
+            if ($rootRef !== null) {
+                $prefix = str_ends_with($pdfContent, "\n") || str_ends_with($pdfContent, "\r") ? '' : "\n";
+                $infoOffset = strlen($pdfContent) + strlen($prefix);
+                $infoEntry = sprintf("%d 0 obj\n%s\nendobj\n", $newObjNum, $infoBody);
+                $xrefOffset = $infoOffset + strlen($infoEntry);
+                $xrefTable = sprintf(
+                    "xref\n0 1\n0000000000 65535 f \n%d 1\n%010d 00000 n \n",
+                    $newObjNum,
+                    $infoOffset
+                );
+                $trailer = sprintf(
+                    "trailer\n<< /Size %d /Root %s /Info %d 0 R /Prev %s >>\nstartxref\n%d\n%%%%EOF\n",
+                    $newObjNum + 1,
+                    $rootRef,
+                    $newObjNum,
+                    $prevStartXref,
+                    $xrefOffset
+                );
+
+                return $pdfContent.$prefix.$infoEntry.$xrefTable.$trailer;
             }
         }
 
-        return $pdfContent . $infoBlock;
+        // Minimal / XRef-stream PDFs: append Info object without shifting existing offsets
+        $infoBlock = sprintf("\n%d 0 obj\n%s\nendobj\n", $newObjNum, $infoBody);
+
+        if (preg_match('/trailer\s*<<([^>]*)>>/s', $tail, $trailerMatches)) {
+            $existingTrailer = $trailerMatches[1];
+            if (! str_contains($existingTrailer, '/Info')) {
+                $newTrailer = 'trailer << '.trim($existingTrailer).' /Info '.$newObjNum." 0 R >>\n";
+                $tail = preg_replace('/trailer\s*<<.*?>>/s', $newTrailer, $tail, 1);
+                $pdfContent = (strlen($pdfContent) > 4096 ? substr($pdfContent, 0, -4096) : '').$tail;
+            }
+        }
+
+        return $pdfContent.$infoBlock;
     }
 
     /**
@@ -225,13 +242,13 @@ class PdfSecurityService
 
         // Check language-specific file in private storage
         $privateDir = storage_path('app/private/books');
-        if (!File::exists($privateDir)) {
+        if (! File::exists($privateDir)) {
             File::makeDirectory($privateDir, 0755, true);
         }
 
-        $specificPath = $privateDir . DIRECTORY_SEPARATOR . "book_{$normalizedLang}.pdf";
-        $fallbackPath = $privateDir . DIRECTORY_SEPARATOR . 'book_en.pdf';
-        $inputPath = $privateDir . DIRECTORY_SEPARATOR . 'input_pdf.pdf';
+        $specificPath = $privateDir.DIRECTORY_SEPARATOR."book_{$normalizedLang}.pdf";
+        $fallbackPath = $privateDir.DIRECTORY_SEPARATOR.'book_en.pdf';
+        $inputPath = $privateDir.DIRECTORY_SEPARATOR.'input_pdf.pdf';
 
         if (File::exists($specificPath)) {
             $targetPath = $specificPath;
@@ -245,11 +262,11 @@ class PdfSecurityService
         }
 
         $fileSize = File::exists($targetPath) ? File::size($targetPath) : 0;
-        $title = $normalizedLang === 'fr' 
-            ? 'Manuel Officiel NegoMaster (Français)' 
+        $title = $normalizedLang === 'fr'
+            ? 'Manuel Officiel NegoMaster (Français)'
             : 'NegoMaster Official Guide (English)';
 
-        if (!$book) {
+        if (! $book) {
             $book = Book::create([
                 'title' => $title,
                 'lang' => $normalizedLang,
@@ -281,21 +298,21 @@ class PdfSecurityService
     public function syncPhysicalBooks(): void
     {
         $privateDir = storage_path('app/private/books');
-        if (!File::exists($privateDir)) {
+        if (! File::exists($privateDir)) {
             return;
         }
 
         $languages = ['en' => 'English', 'fr' => 'Français'];
 
         foreach ($languages as $code => $label) {
-            $filePath = $privateDir . DIRECTORY_SEPARATOR . "book_{$code}.pdf";
+            $filePath = $privateDir.DIRECTORY_SEPARATOR."book_{$code}.pdf";
             if (File::exists($filePath)) {
                 $book = Book::where('lang', $code)->first();
-                $title = $code === 'fr' 
-                    ? 'Manuel Officiel NegoMaster (Français)' 
+                $title = $code === 'fr'
+                    ? 'Manuel Officiel NegoMaster (Français)'
                     : 'NegoMaster Official Guide (English)';
 
-                if (!$book) {
+                if (! $book) {
                     Book::create([
                         'title' => $title,
                         'lang' => $code,
@@ -332,7 +349,7 @@ class PdfSecurityService
                 'lang' => $book->lang ?? 'en',
                 'document_id' => $book->document_id,
                 'file_size' => $book->file_size,
-                'file_size_formatted' => round(($book->file_size ?: 0) / 1024 / 1024, 2) . ' MB',
+                'file_size_formatted' => round(($book->file_size ?: 0) / 1024 / 1024, 2).' MB',
                 'is_available' => $exists,
             ];
         }
