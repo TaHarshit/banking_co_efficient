@@ -153,44 +153,61 @@ class PdfSecurityService
         $tail = strlen($pdfContent) > 4096 ? substr($pdfContent, -4096) : $pdfContent;
         $head = strlen($pdfContent) > 4096 ? substr($pdfContent, 0, 4096) : $pdfContent;
 
-        // Classic xref PDF with startxref: append a valid PDF incremental update
-        if (
-            preg_match('/startxref\s+(\d+)\s+%%EOF/s', $tail, $xrefMatch)
-            && ! str_contains($tail, '/Type/XRef')
-            && ! str_contains($tail, '/Type /XRef')
-        ) {
-            $prevStartXref = $xrefMatch[1];
-            $rootRef = null;
-            if (preg_match('/\/Root\s+(\d+\s+\d+\s+R)/', $tail, $rootMatch)) {
-                $rootRef = $rootMatch[1];
-            } elseif (preg_match('/\/Root\s+(\d+\s+\d+\s+R)/', $head, $rootMatch)) {
-                $rootRef = $rootMatch[1];
-            }
+        $rootRef = null;
+        if (preg_match('/\/Root\s+(\d+\s+\d+\s+R)/', $tail, $rootMatch)) {
+            $rootRef = $rootMatch[1];
+        } elseif (preg_match('/\/Root\s+(\d+\s+\d+\s+R)/', $head, $rootMatch)) {
+            $rootRef = $rootMatch[1];
+        }
 
-            if ($rootRef !== null) {
-                $prefix = str_ends_with($pdfContent, "\n") || str_ends_with($pdfContent, "\r") ? '' : "\n";
-                $infoOffset = strlen($pdfContent) + strlen($prefix);
-                $infoEntry = sprintf("%d 0 obj\n%s\nendobj\n", $newObjNum, $infoBody);
+        if (preg_match('/startxref\s+(\d+)\s+%%EOF/s', $tail, $xrefMatch) && $rootRef !== null) {
+            $prevStartXref = $xrefMatch[1];
+            $isXrefStream = str_contains($tail, '/Type/XRef') || str_contains($tail, '/Type /XRef');
+            $prefix = str_ends_with($pdfContent, "\n") || str_ends_with($pdfContent, "\r") ? '' : "\n";
+            $infoOffset = strlen($pdfContent) + strlen($prefix);
+            $infoEntry = sprintf("%d 0 obj\n%s\nendobj\n", $newObjNum, $infoBody);
+
+            if ($isXrefStream) {
+                // PDF 1.5+ Cross-Reference Stream incremental update (required for XRef-stream PDFs like book_fr.pdf)
+                $xrefObjNum = $newObjNum + 1;
                 $xrefOffset = $infoOffset + strlen($infoEntry);
-                $xrefTable = sprintf(
-                    "xref\n0 1\n0000000000 65535 f \n%d 1\n%010d 00000 n \n",
+                $streamData = "\x01".pack('N', $infoOffset)."\x00";
+                $xrefStreamObj = sprintf(
+                    "%d 0 obj\n<< /Type /XRef /Size %d /W [1 4 1] /Index [%d 1] /Root %s /Info %d 0 R /Prev %s /Length %d >>\nstream\n%s\nendstream\nendobj\nstartxref\n%d\n%%%%EOF\n",
+                    $xrefObjNum,
+                    $xrefObjNum + 1,
                     $newObjNum,
-                    $infoOffset
-                );
-                $trailer = sprintf(
-                    "trailer\n<< /Size %d /Root %s /Info %d 0 R /Prev %s >>\nstartxref\n%d\n%%%%EOF\n",
-                    $newObjNum + 1,
                     $rootRef,
                     $newObjNum,
                     $prevStartXref,
+                    strlen($streamData),
+                    $streamData,
                     $xrefOffset
                 );
 
-                return $pdfContent.$prefix.$infoEntry.$xrefTable.$trailer;
+                return $pdfContent.$prefix.$infoEntry.$xrefStreamObj;
             }
+
+            // Classic xref PDF incremental update
+            $xrefOffset = $infoOffset + strlen($infoEntry);
+            $xrefTable = sprintf(
+                "xref\n0 1\n0000000000 65535 f \n%d 1\n%010d 00000 n \n",
+                $newObjNum,
+                $infoOffset
+            );
+            $trailer = sprintf(
+                "trailer\n<< /Size %d /Root %s /Info %d 0 R /Prev %s >>\nstartxref\n%d\n%%%%EOF\n",
+                $newObjNum + 1,
+                $rootRef,
+                $newObjNum,
+                $prevStartXref,
+                $xrefOffset
+            );
+
+            return $pdfContent.$prefix.$infoEntry.$xrefTable.$trailer;
         }
 
-        // Minimal / XRef-stream PDFs: append Info object without shifting existing offsets
+        // Minimal / synthetic PDFs without startxref (e.g. unit test fixtures)
         $infoBlock = sprintf("\n%d 0 obj\n%s\nendobj\n", $newObjNum, $infoBody);
 
         if (preg_match('/trailer\s*<<([^>]*)>>/s', $tail, $trailerMatches)) {
