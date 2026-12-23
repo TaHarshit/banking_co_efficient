@@ -103,6 +103,23 @@ services:
     networks:
       - app-network
 
+  # Bytebase Database GUI & Access Control
+  bytebase:
+    image: bytebase/bytebase:latest
+    container_name: banking-bytebase
+    restart: unless-stopped
+    command:
+      - --data
+      - /var/opt/bytebase
+      - --port
+      - "8080"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./docker-compose/bytebase:/var/opt/bytebase
+    networks:
+      - app-network
+
   # Python PDF Service
   pdf-service:
     build:
