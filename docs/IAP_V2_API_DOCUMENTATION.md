@@ -26,7 +26,7 @@
 
 | `plan_slug` | Plan Name | Phase | Price | Duration | Analyses Quota | AI Questions Quota | Store Product ID (iOS & Android) | Recharge Allowed? | Low Alert (10%, min 1) | Reminder (`renewal_reminder_days`) |
 |---|---|---|---:|---|---:|---:|---|:---:|---|---:|
-| `launch` | Offre de lancement | `launch` | `0.00` | 21 days | `10` | `50` | `null` | No | `1` analysis / `5` questions | `2` |
+| `launch` | Offre de lancement | `launch` | `0.00` | 21 days | **Unlimited (`null`)** | **Unlimited (`null`)** | `null` | No | None | `null` |
 | `free_trial` | Essai gratuit | `post_launch` | `0.00` | 1 month | `3` | `20` | `null` | No | `1` analysis / `2` questions | `2` |
 | `pro_monthly` | Negomaster Pro (Monthly) | `post_launch` | `9.00` | 1 month | `8` | `42` | `com.negomaster.monthly` | **No** (prompt upgrade to yearly) | `1` analysis / `4` questions | `2` |
 | `pro_annual` | Negomaster Pro (12 Months) | `post_launch` | `49.00` | 1 year | `100` | `500` | `com.negomaster.yearly` | **Yes** | `10` analyses / `50` questions | `7` |
@@ -36,7 +36,8 @@
 
 ## 2. Key Rules for the App
 
-1. **No more "unlimited" individual plans.** Every individual plan is capped per billing period for **both** analyses and AI Assistant questions.
+1. **During `pricing_phase === "launch"`:** There are **NO limitations** — all users get unlimited analyses, unlimited AI Assistant questions, and unrestricted PDF export **without requiring a subscription or plan enrollment** (`scope: "launch"`, `is_unlimited: true`, `analyses_remaining: null`, `questions_remaining: null`).
+2. **After launch (`pricing_phase === "post_launch"`):** Every user needs an active **Free Trial**, **Pro Monthly**, **Pro 12 Months**, or **Business** plan, and every individual plan is capped per billing period for **both** analyses and AI Assistant questions.
 2. **Base quota is consumed first, then Recharge quota.**
    - `analyses_remaining` = `(analyses_quota - analyses_used) + (recharge_analyses_total - recharge_analyses_used)`
    - `questions_remaining` = `(questions_quota - questions_used) + (recharge_questions_total - recharge_questions_used)`
@@ -138,13 +139,13 @@ No body required (uses authenticated user token).
       "id": 1,
       "plan_slug": "launch",
       "name": "Offre de lancement",
-      "description": "3 weeks free launch offer: 10 client case analyses and 50 AI Assistant questions.",
+      "description": "Free unlimited launch access (no limitations during launch period).",
       "price": "0.00",
       "currency": "CHF",
       "validity": 21,
       "validity_type": "day",
-      "analyses_quota": 10,
-      "questions_quota": 50,
+      "analyses_quota": null,
+      "questions_quota": null,
       "is_recharge": false,
       "type": 0,
       "user_quota": null,
@@ -231,7 +232,7 @@ No body required (uses authenticated user token).
 ### Field Notes for `data`
 | Field | Type | Description |
 |---|---|---|
-| `scope` | `string` | `"individual"`, `"business"`, `"admin"`, or `"none"` |
+| `scope` | `string` | `"launch"` (unlimited), `"individual"`, `"business"`, `"admin"`, or `"none"` |
 | `pricing_phase` | `string` | `"launch"` or `"post_launch"` — use to toggle Launch UI vs Post-Launch UI |
 | `status_text` | `string` | `"Active"`, `"Expired"`, `"No Active Plan"`, `"Business Not Found"`, or business status text |
 | `renewal_reminder_days` | `int\|null` | `2` (launch/trial/monthly), `7` (12-month/business), `null` (none) |

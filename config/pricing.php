@@ -26,9 +26,17 @@ return [
     */
     'alert_ratio' => (float) env('PRICING_ALERT_RATIO', 0.10),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Launch Period
+    |--------------------------------------------------------------------------
+    | During 'launch' phase there are NO limitations (unlimited analyses,
+    | AI questions, and PDF exports for all users without requiring a plan).
+    | After launch ('post_launch'), users need Free Trial, Pro, or Business.
+    */
     'launch_quotas' => [
-        'analyses' => 10,
-        'questions' => 50,
+        'analyses' => null,
+        'questions' => null,
     ],
 
     'trial_quotas' => [

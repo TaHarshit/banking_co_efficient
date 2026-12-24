@@ -245,11 +245,11 @@ class User extends Authenticatable
     }
 
     /**
-     * Under Pricing v2, individual plans are capped per period.
+     * Under Pricing v2, individual plans are capped per period (unlimited only for admin or during launch phase).
      */
     public function isUnlimited(): bool
     {
-        return (int) $this->user_type === 1;
+        return (int) $this->user_type === 1 || config('pricing.phase') === 'launch';
     }
 
     /**
@@ -267,7 +267,7 @@ class User extends Authenticatable
      */
     public function canRunAnalysis(): bool
     {
-        if ((int) $this->user_type === 1) {
+        if ($this->isUnlimited()) {
             return true;
         }
 
@@ -284,7 +284,7 @@ class User extends Authenticatable
      */
     public function canAskQuestion(): bool
     {
-        if ((int) $this->user_type === 1) {
+        if ($this->isUnlimited()) {
             return true;
         }
 

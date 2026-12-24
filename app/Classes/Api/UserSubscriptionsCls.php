@@ -764,6 +764,37 @@ class UserSubscriptionsCls
             ]));
         }
 
+        // Launch phase: no limitation, no subscription required
+        if (config('pricing.phase') === 'launch' && ! $isActive) {
+            return $this->formatCurrentPlanResponse(array_merge($summary, [
+                'id' => null,
+                'user_id' => $user->id,
+                'user_name' => $user->name,
+                'user_email' => $user->email,
+                'is_subscribed' => true,
+                'subscription_type' => 'individual',
+                'status' => 1,
+                'status_text' => 'Launch Access (Unlimited)',
+                'plan_id' => null,
+                'plan_name' => 'Offre de lancement',
+                'plan_slug' => 'launch',
+                'price' => '0.00',
+                'validity' => 21,
+                'validity_type' => 'day',
+                'subscription_start_date' => config('pricing.launch_start_date'),
+                'subscription_end_date' => config('pricing.launch_end_date'),
+                'days_remaining' => 0,
+                'purchase_from' => 'free',
+                'receipt_id' => null,
+                'purchase_token' => null,
+                'ios_product_id' => null,
+                'android_product_id' => null,
+                'is_unlimited' => true,
+                'can_export_pdf' => true,
+                'is_business_user' => false,
+            ]));
+        }
+
         // No active subscription (expired or never subscribed)
         return $this->formatCurrentPlanResponse(array_merge($summary, [
             'id' => $userSubPlan ? $userSubPlan->id : null,

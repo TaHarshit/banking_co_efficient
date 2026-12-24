@@ -70,6 +70,36 @@ class QuotaService
     {
         $phase = config('pricing.phase', 'post_launch');
 
+        // Launch period bypass: no limitations for anyone during launch phase
+        if ($phase === 'launch') {
+            return [
+                'scope' => 'launch',
+                'pricing_phase' => $phase,
+                'currency' => config('pricing.currency', 'CHF'),
+                'is_active' => true,
+                'is_annual' => false,
+                'is_unlimited' => true,
+                'can_buy_recharge' => false,
+                'can_export_pdf' => true,
+                'full_profiling' => true,
+                'analyses_quota' => null,
+                'analyses_used' => 0,
+                'analyses_remaining' => null,
+                'recharge_analyses_total' => 0,
+                'recharge_analyses_used' => 0,
+                'recharge_analyses_remaining' => 0,
+                'low_analyses_alert' => false,
+                'questions_quota' => null,
+                'questions_used' => 0,
+                'questions_remaining' => null,
+                'recharge_questions_total' => 0,
+                'recharge_questions_used' => 0,
+                'recharge_questions_remaining' => 0,
+                'low_questions_alert' => false,
+                'renewal_reminder_days' => null,
+            ];
+        }
+
         // Admin testing bypass
         if ((int) $user->user_type === 1) {
             return [
@@ -242,7 +272,7 @@ class QuotaService
         $rTotalCol = $isAnalysis ? 'recharge_analyses_total' : 'recharge_questions_total';
         $rUsedCol = $isAnalysis ? 'recharge_analyses_used' : 'recharge_questions_used';
 
-        if ((int) $user->user_type === 1) {
+        if ((int) $user->user_type === 1 || config('pricing.phase') === 'launch') {
             return [
                 'allowed' => true,
                 'source' => 'none',

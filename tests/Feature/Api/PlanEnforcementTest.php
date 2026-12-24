@@ -69,25 +69,41 @@ class PlanEnforcementTest extends TestCase
         $this->assertEquals(10, $recharge->analyses_quota);
         $this->assertEquals(50, $recharge->questions_quota);
 
-        $this->assertEquals(10, $launch->analyses_quota);
-        $this->assertEquals(50, $launch->questions_quota);
+        $this->assertNull($launch->analyses_quota);
+        $this->assertNull($launch->questions_quota);
 
         $this->assertEquals(3, $trial->analyses_quota);
         $this->assertEquals(20, $trial->questions_quota);
     }
 
     /** @test */
-    public function it_allows_pdf_export_for_all_during_launch_and_restricts_post_launch()
+    public function it_allows_unlimited_access_during_launch_and_restricts_post_launch()
     {
         $user = $this->makeUser();
 
         Config::set('pricing.phase', 'launch');
+        $this->assertTrue($user->isUnlimited());
+        $this->assertTrue($user->canRunAnalysis());
+        $this->assertTrue($user->canAskQuestion());
         $this->assertTrue($user->canExportCasePdf());
         $this->assertTrue($user->canExportSummaryPdf());
+        $this->assertTrue($this->quotaService->consumeAnalysis($user)['allowed']);
+        $this->assertTrue($this->quotaService->consumeQuestion($user)['allowed']);
+
+        $launchSummary = $this->quotaService->getSummary($user);
+        $this->assertEquals('launch', $launchSummary['scope']);
+        $this->assertNull($launchSummary['analyses_remaining']);
+        $this->assertNull($launchSummary['questions_remaining']);
+        $this->assertTrue($launchSummary['is_unlimited']);
 
         Config::set('pricing.phase', 'post_launch');
+        $this->assertFalse($user->isUnlimited());
+        $this->assertFalse($user->canRunAnalysis());
+        $this->assertFalse($user->canAskQuestion());
         $this->assertFalse($user->canExportCasePdf());
         $this->assertFalse($user->canExportSummaryPdf());
+        $this->assertFalse($this->quotaService->consumeAnalysis($user)['allowed']);
+        $this->assertEquals('NO_ACTIVE_SUBSCRIPTION', $this->quotaService->consumeAnalysis($user)['error_code']);
 
         // Free trial allows PDF export post-launch
         $trial = Plans::where('plan_slug', 'free_trial')->first();
