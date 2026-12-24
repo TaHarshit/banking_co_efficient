@@ -16,12 +16,17 @@ class AiJob extends Model
         'job_type',
         'status',
         'attempts',
+        'quota_source',
+        'quota_subscription_id',
+        'quota_business_id',
+        'quota_refunded_at',
         'result',
         'error_message',
     ];
 
     protected $casts = [
         'result' => 'array',
+        'quota_refunded_at' => 'datetime',
     ];
 
     public function user()

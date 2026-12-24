@@ -188,19 +188,16 @@ class AnalyzeCaseJob implements ShouldQueue
             'error_message' => $error,
         ]);
 
-        // Refund analysis quota/credit if job failed
+        // Refund exact analysis quota/credit bucket consumed (idempotent via quota_refunded_at)
         try {
-            $clientCase = ClientCase::find($this->caseId);
-            $user = \App\Models\User::find($this->userId);
-            if ($user && $clientCase) {
-                if ($clientCase->can_export_pdf && !$user->isUnlimited()) {
-                    $user->increment('paid_analyses_credits');
-                } elseif (!$clientCase->can_export_pdf && (int)$user->free_analyses_used > 0) {
-                    $user->decrement('free_analyses_used');
-                }
-            }
+            app(\App\Services\QuotaService::class)->refundAnalysis(
+                $aiJob->quota_subscription_id,
+                $aiJob->quota_business_id,
+                $aiJob->quota_source,
+                $aiJob
+            );
         } catch (\Exception $refEx) {
-            Log::warning("[AnalyzeCaseJob] Failed to refund quota on failure: " . $refEx->getMessage());
+            Log::warning('[AnalyzeCaseJob] Failed to refund quota on failure: ' . $refEx->getMessage());
         }
 
         $caseLabel = $alias ? "for case \"{$alias}\"" : '';

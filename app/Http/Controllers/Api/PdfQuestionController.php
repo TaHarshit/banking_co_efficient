@@ -24,6 +24,10 @@ class PdfQuestionController extends Controller
         // Allow PHP sufficient execution time for long AI completions
         set_time_limit(120);
 
+        $quotaService = app(\App\Services\QuotaService::class);
+        $consumption = null;
+        $user = Auth::user();
+
         try {
             // Validate the request with appropriate character limit (max 700 chars)
             $validated = $request->validate([
@@ -34,6 +38,22 @@ class PdfQuestionController extends Controller
                 'question.max' => 'Your question is too long (maximum 700 characters). Please keep it concise to avoid timeouts.',
                 'question.min' => 'Please enter at least 3 characters for your question.'
             ]);
+
+            // Atomic AI Assistant question quota check & deduction
+            if ($user) {
+                $consumption = $quotaService->consumeQuestion($user);
+                if (! $consumption['allowed']) {
+                    $summary = $quotaService->getSummary($user);
+                    $apiResponse = General::setResponse('VALIDATION_ERROR', $consumption['message']);
+                    $apiResponse['code'] = 403;
+                    $apiResponse['error_code'] = $consumption['error_code'];
+                    $apiResponse['can_buy_recharge'] = (bool) ($consumption['can_buy_recharge'] ?? false);
+                    $apiResponse['questions_remaining'] = $summary['questions_remaining'];
+                    $apiResponse['analyses_remaining'] = $summary['analyses_remaining'];
+
+                    return get_response($request, $apiResponse);
+                }
+            }
 
             $question = $validated['question'];
             $sessionId = $validated['chat_session_id'] ?? null;
@@ -121,6 +141,7 @@ class PdfQuestionController extends Controller
                     // Don't fail the request if history storage fails
                 }
                 
+                $summary = $user ? $quotaService->getSummary($user) : [];
                 $apiResponse = General::setResponse('SUCCESS', 'Answer retrieved successfully');
                 $apiResponse['data'] = [
                     'answer' => $answer,
@@ -129,10 +150,21 @@ class PdfQuestionController extends Controller
                     'reference_pages' => $reference_pages,
                     'chat_session_id' => $sessionId,
                     'chat_session_title' => $session ? $session->title : null,
+                    'questions_remaining' => $summary['questions_remaining'] ?? null,
+                    'low_questions_alert' => (bool) ($summary['low_questions_alert'] ?? false),
+                    'can_buy_recharge' => (bool) ($summary['can_buy_recharge'] ?? false),
                 ];
 
                 return get_response($request, $apiResponse);
             } else {
+                if ($consumption && ! empty($consumption['allowed'])) {
+                    $quotaService->refundQuestion(
+                        $consumption['subscription_id'] ?? null,
+                        $consumption['business_id'] ?? null,
+                        $consumption['source'] ?? null
+                    );
+                }
+
                 // Python service returned an error
                 Log::error('PDF Service Error', [
                     'status' => $response->status(),
@@ -150,6 +182,14 @@ class PdfQuestionController extends Controller
 
             return get_response($request, $apiResponse);
         } catch (\Illuminate\Http\Client\ConnectionException $e) {
+            if ($consumption && ! empty($consumption['allowed'])) {
+                $quotaService->refundQuestion(
+                    $consumption['subscription_id'] ?? null,
+                    $consumption['business_id'] ?? null,
+                    $consumption['source'] ?? null
+                );
+            }
+
             Log::error('PDF Service Connection/Timeout Error', [
                 'url' => $pythonServiceUrl,
                 'error' => $e->getMessage()
@@ -164,6 +204,14 @@ class PdfQuestionController extends Controller
 
             return get_response($request, $apiResponse);
         } catch (\Exception $e) {
+            if ($consumption && ! empty($consumption['allowed'])) {
+                $quotaService->refundQuestion(
+                    $consumption['subscription_id'] ?? null,
+                    $consumption['business_id'] ?? null,
+                    $consumption['source'] ?? null
+                );
+            }
+
             Log::error('PDF Question API Error', [
                 'error' => $e->getMessage(),
                 'trace' => $e->getTraceAsString()

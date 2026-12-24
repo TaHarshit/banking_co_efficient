@@ -498,10 +498,15 @@ class General extends \Exception
         $google_auth_refresh_token =  InAppAuthToken::where('identifier', 'google')->first();
 
         if ($google_auth_refresh_token) {
+                $packageName = config('services.google_play.package_name');
+                if (empty($packageName)) {
+                    Log::error('[Google Play] GOOGLE_PLAY_PACKAGE_NAME is not configured.');
+                    return response('Google Play package name is not configured', 500);
+                }
                 $response = Http::withHeaders([
                     'Authorization'     => 'Bearer' . ' ' .  $google_auth_refresh_token['access_token'],
                     'Content-Type' => 'application/json',
-                ])->get('https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.measurementsapp.fss/purchases/subscriptionsv2/tokens/'.$purchse_token);
+                ])->get("https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{$packageName}/purchases/subscriptionsv2/tokens/".$purchse_token);
                 
             // $response ? $response : response('Failed to get google purchases subscriptions', (int)$response->status());
 

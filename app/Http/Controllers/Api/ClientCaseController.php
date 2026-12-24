@@ -201,12 +201,13 @@ class ClientCaseController extends Controller
     public function exportSummaryPdf(Request $request)
     {
         $user = Auth::user();
-        // if ($user && ! $user->canExportSummaryPdf()) {
-        //     $resp = General::setResponse('VALIDATION_ERROR', 'Strategic client summary PDF export is available exclusively to Negomaster Pro subscribers. Please upgrade your subscription.');
-        //     $resp['code'] = 403;
-        //     $resp['error_code'] = 'FEATURE_LOCKED';
-        //     return get_response($request, $resp);
-        // }
+        if ($user && ! $user->canExportSummaryPdf()) {
+            $resp = General::setResponse('VALIDATION_ERROR', 'Strategic client summary PDF export is available for Free Trial, Pro subscribers, and active organization accounts. Please subscribe to export PDFs.');
+            $resp['code'] = 403;
+            $resp['error_code'] = 'FEATURE_LOCKED';
+
+            return get_response($request, $resp);
+        }
 
         $params = General::stripRequest($request->all());
         if ($request->isMethod('get')) {

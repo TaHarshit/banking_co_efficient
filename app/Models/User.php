@@ -176,10 +176,7 @@ class User extends Authenticatable
             return $this->business ? $this->business->isSubscriptionActive() : false;
         }
 
-        return $this->subscriptions()
-            ->where('status', 1)
-            ->where('subscription_end_date', '>=', now())
-            ->exists();
+        return $this->getActiveIndividualSubscription() !== null;
     }
 
     /**
@@ -191,15 +188,15 @@ class User extends Authenticatable
     }
 
     /**
-     * Get the active individual paid subscription (Pro monthly / annual)
+     * Get the active individual subscription period (excludes one-time recharge audit rows)
      */
     public function getActiveIndividualSubscription(): ?UserSubscriptions
     {
-        return $this->subscriptions()
-            ->where('status', 1)
-            ->where('subscription_end_date', '>=', now())
-            ->latest('id')
-            ->first();
+        if (! $this->exists) {
+            return null;
+        }
+
+        return app(\App\Services\QuotaService::class)->getActiveSubscription($this);
     }
 
     /**
@@ -218,66 +215,51 @@ class User extends Authenticatable
             return $this->business->plan;
         }
 
-        // 2. Active individual paid recurring subscription (Pro)
+        // 2. Active individual subscription period (Launch / Trial / Monthly / 12 Months)
         $activeSub = $this->getActiveIndividualSubscription();
         if ($activeSub && $activeSub->plan) {
             return $activeSub->plan;
         }
 
-        // 3. User with paid single analysis credits
-        if ($this->paid_analyses_credits > 0) {
-            return Plans::where('validity_type', 'one-time')->where('status', 1)->first()
-                ?? Plans::where('name', 'like', '%Single%')->first();
-        }
-
-        // 4. Default Explorer (Free) plan
-        return Plans::where('validity_type', 'lifetime')->where('status', 1)->first()
-            ?? Plans::where('price', 0)->first();
+        return null;
     }
 
     /**
-     * Number of remaining free analyses (out of 3 lifetime)
+     * Number of remaining free analyses (legacy accessor retained for backward compatibility)
      */
     public function getRemainingFreeAnalyses(): int
     {
-        return max(0, 3 - (int) $this->free_analyses_used);
+        $summary = app(\App\Services\QuotaService::class)->getSummary($this);
+
+        return (int) ($summary['analyses_remaining'] ?? 0);
     }
 
     /**
-     * Number of remaining paid consumable analysis credits
+     * Number of remaining recharge/paid consumable analysis credits
      */
     public function getPaidCredits(): int
     {
-        return max(0, (int) $this->paid_analyses_credits);
+        $summary = app(\App\Services\QuotaService::class)->getSummary($this);
+
+        return (int) ($summary['recharge_analyses_remaining'] ?? 0);
     }
 
     /**
-     * Check if user has unlimited analysis generation (Pro or Business)
+     * Under Pricing v2, individual plans are capped per period.
      */
     public function isUnlimited(): bool
     {
-        // Admins have unlimited analysis generations to test system assessments & policies
-        if ((int) $this->user_type === 1) {
-            return true;
-        }
-
-        if ($this->isUnderBusiness() && $this->business && $this->business->isSubscriptionActive()) {
-            return true;
-        }
-
-        return $this->getActiveIndividualSubscription() !== null;
+        return (int) $this->user_type === 1;
     }
 
     /**
-     * Total available analyses (null if unlimited)
+     * Total available analyses (null only for admin)
      */
     public function getTotalAvailableAnalyses(): ?int
     {
-        if ($this->isUnlimited()) {
-            return null; // Unlimited
-        }
+        $summary = app(\App\Services\QuotaService::class)->getSummary($this);
 
-        return $this->getRemainingFreeAnalyses() + $this->getPaidCredits();
+        return $summary['analyses_remaining'];
     }
 
     /**
@@ -285,11 +267,43 @@ class User extends Authenticatable
      */
     public function canRunAnalysis(): bool
     {
-        if ($this->isUnlimited()) {
+        if ((int) $this->user_type === 1) {
             return true;
         }
 
-        return ($this->getRemainingFreeAnalyses() > 0) || ($this->getPaidCredits() > 0);
+        $summary = app(\App\Services\QuotaService::class)->getSummary($this);
+        if (! $summary['is_active']) {
+            return false;
+        }
+
+        return $summary['analyses_remaining'] === null || $summary['analyses_remaining'] > 0;
+    }
+
+    /**
+     * Check if user is entitled to ask an AI Assistant question
+     */
+    public function canAskQuestion(): bool
+    {
+        if ((int) $this->user_type === 1) {
+            return true;
+        }
+
+        $summary = app(\App\Services\QuotaService::class)->getSummary($this);
+        if (! $summary['is_active']) {
+            return false;
+        }
+
+        return $summary['questions_remaining'] === null || $summary['questions_remaining'] > 0;
+    }
+
+    /**
+     * Check if user is eligible to purchase a Recharge pack (12-month subscribers only)
+     */
+    public function canBuyRecharge(): bool
+    {
+        $summary = app(\App\Services\QuotaService::class)->getSummary($this);
+
+        return (bool) ($summary['can_buy_recharge'] ?? false);
     }
 
     /**
@@ -297,17 +311,20 @@ class User extends Authenticatable
      */
     public function canExportCasePdf(?ClientCase $case = null): bool
     {
-        // Pro & Business subscribers have unlimited export on all cases
-        if ($this->isUnlimited()) {
+        if (config('pricing.phase') === 'launch' || (int) $this->user_type === 1) {
             return true;
         }
 
-        // Cases analyzed using Single Analysis credit have permanent export rights
-        if ($case && $case->can_export_pdf) {
+        if ($this->isUnderBusiness() && $this->business && $this->business->isSubscriptionActive()) {
             return true;
         }
 
-        return false;
+        $activePlan = $this->getActivePlan();
+        if ($activePlan && $activePlan->canExportPdf()) {
+            return true;
+        }
+
+        return (bool) ($case && $case->can_export_pdf);
     }
 
     /**
@@ -315,7 +332,17 @@ class User extends Authenticatable
      */
     public function canExportSummaryPdf(): bool
     {
-        return $this->isUnlimited();
+        if (config('pricing.phase') === 'launch' || (int) $this->user_type === 1) {
+            return true;
+        }
+
+        if ($this->isUnderBusiness() && $this->business && $this->business->isSubscriptionActive()) {
+            return true;
+        }
+
+        $activePlan = $this->getActivePlan();
+
+        return (bool) ($activePlan && $activePlan->canExportPdf());
     }
 
     /**

@@ -11,11 +11,16 @@ class Plans extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'plan_slug',
         'name',
         'description',
         'price',
+        'currency',
         'validity',
         'validity_type',
+        'analyses_quota',
+        'questions_quota',
+        'is_recharge',
         'type',
         'user_quota',
         'ios_product_id',
@@ -26,6 +31,9 @@ class Plans extends Model
     protected $casts = [
         'price' => 'decimal:2',
         'validity' => 'integer',
+        'analyses_quota' => 'integer',
+        'questions_quota' => 'integer',
+        'is_recharge' => 'boolean',
         'type' => 'integer',
         'user_quota' => 'integer',
         'status' => 'integer',
@@ -47,35 +55,63 @@ class Plans extends Model
         return $this->type === 0;
     }
 
+    public function isLaunch(): bool
+    {
+        return $this->plan_slug === 'launch';
+    }
+
+    public function isTrial(): bool
+    {
+        return $this->plan_slug === 'free_trial';
+    }
+
     public function isFree(): bool
     {
-        return (float)$this->price == 0.00 || $this->validity_type === 'lifetime';
+        return (float) $this->price == 0.00 || $this->validity_type === 'lifetime' || $this->isLaunch() || $this->isTrial();
+    }
+
+    public function isRecharge(): bool
+    {
+        return (bool) $this->is_recharge || $this->plan_slug === 'recharge' || $this->validity_type === 'one-time';
     }
 
     public function isSingle(): bool
     {
-        return $this->validity_type === 'one-time';
+        return $this->isRecharge();
+    }
+
+    public function isMonthly(): bool
+    {
+        return $this->plan_slug === 'pro_monthly' || ($this->validity_type === 'month' && (float) $this->price > 0 && $this->isIndividualPlan());
+    }
+
+    public function isAnnual(): bool
+    {
+        return $this->plan_slug === 'pro_annual' || ($this->validity_type === 'year' && (float) $this->price > 0 && $this->isIndividualPlan());
     }
 
     public function isPro(): bool
     {
-        return $this->isIndividualPlan() && (float)$this->price > 0 && $this->validity_type !== 'one-time';
+        return $this->isMonthly() || $this->isAnnual();
     }
 
     public function isUnlimited(): bool
     {
-        return $this->isPro() || $this->isBusinessPlan();
+        // Under Pricing v2, individual plans are capped per period.
+        return false;
     }
 
     public function canExportPdf(): bool
     {
-        // Free tier cannot export; Single analysis, Pro, and Business can export
-        return !$this->isFree();
+        if (config('pricing.phase') === 'launch') {
+            return true;
+        }
+
+        return $this->isTrial() || $this->isPro() || $this->isBusinessPlan();
     }
 
     public function hasFullProfiling(): bool
     {
-        // Free tier gets basic profiling; Single, Pro, and Business get full behavioral profiling
-        return !$this->isFree();
+        return true;
     }
 }

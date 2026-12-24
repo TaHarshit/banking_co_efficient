@@ -52,4 +52,16 @@ return [
         'server_key' => env('FCM_SERVER_KEY'),
     ],
 
+    'apple_iap' => [
+        'live_url'    => env('LIVE_IN_APP_PURCHASE_VERIFY_RECEIPT_URL', 'https://buy.itunes.apple.com/verifyReceipt'),
+        'sandbox_url' => env('SANDBOX_IN_APP_PURCHASE_VERIFY_RECEIPT_URL', env('SANBOX_IN_APP_PURCHASE_VERIFY_RECEIPT_URL', 'https://sandbox.itunes.apple.com/verifyReceipt')),
+        'password'    => env('IN_APP_PURCHASE_PASSWORD'),
+    ],
+
+    'google_play' => [
+        'package_name' => env('GOOGLE_PLAY_PACKAGE_NAME'),
+        'sub_url'      => env('SUB_URL'),
+        'product_url'  => env('PRODUCT_URL'),
+    ],
+
 ];

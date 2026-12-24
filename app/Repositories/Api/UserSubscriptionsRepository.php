@@ -1,98 +1,206 @@
 <?php
+
 namespace App\Repositories\Api;
 
+use App\Models\Plans;
+use App\Models\User;
 use App\Models\UserSubscriptions;
 use App\Repositories\BaseRepository;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
-use URL;
-use Auth;
 
-class UserSubscriptionsRepository extends BaseRepository {
-
-    public function model() {
+class UserSubscriptionsRepository extends BaseRepository
+{
+    public function model()
+    {
         return UserSubscriptions::class;
     }
 
-    public function GetUserSubscriptions(){
+    public function GetUserSubscriptions()
+    {
         return $this->model->get();
     }
 
-    public function GetUserPlan($userId = null){
+    /**
+     * Get the latest recurring/period subscription for a user (excludes one-time recharge audit rows).
+     */
+    public function GetUserPlan($userId = null)
+    {
         $userId = $userId ?: (Auth::check() ? Auth::id() : null);
-        if (!$userId) return null;
+        if (! $userId) {
+            return null;
+        }
+
         return $this->model->where('user_id', $userId)
+            ->whereNull('parent_subscription_id')
+            ->whereNotNull('subscription_end_date')
             ->with('plan')
             ->orderBy('subscription_end_date', 'DESC')
+            ->orderBy('id', 'DESC')
             ->first();
     }
 
-    public function GetBusinessPlan($businessId){
-        if (!$businessId) return null;
+    public function GetBusinessPlan($businessId)
+    {
+        if (! $businessId) {
+            return null;
+        }
+
         return $this->model->where('business_id', $businessId)
             ->with('plan')
             ->orderBy('subscription_end_date', 'DESC')
             ->first();
     }
 
-    public function GetUserCurrentPlan(){
-        $CurrentDate = date('Ymd');
-        return $this->model->where('user_id', Auth::user()->id)
+    public function GetUserCurrentPlan()
+    {
+        return $this->model->where('user_id', Auth::id())
+            ->whereNull('parent_subscription_id')
+            ->whereNotNull('subscription_end_date')
+            ->where('status', 1)
+            ->where('subscription_end_date', '>=', now())
             ->with('plan')
-            ->whereRaw('DATE_FORMAT(subscription_end_date, "%Y%m%d") >= '.$CurrentDate)
-            ->orderBy('subscription_end_date', 'ASC')
+            ->orderBy('subscription_end_date', 'DESC')
             ->first();
     }
 
-    public function AddEditUserSubscription($PlanID, $ReceiptID, $StartDate, $EndDate, $CurrentPlanID, $json = null){
-        $plan = \App\Models\Plans::find($PlanID);
-
-        $Data = [];
-        $Data['user_id']                 = Auth::user()->id;
-        $Data['user_name']               = Auth::user()->name;
-        $Data['user_email']              = Auth::user()->email;
-        $Data['plan_id']                 = $PlanID;
-        $Data['receipt_id']              = $ReceiptID;
-        $Data['purchase_from']           = '0';
-        $Data['purchase_token']          = null;
-        $Data['subscription_start_date'] = $StartDate;
-        $Data['subscription_end_date']   = $EndDate;
-        $Data['amount']                  = $plan ? $plan->price : 0.00;
-        $Data['payment_status']          = 'completed';
-        $Data['status']                  = 1;
-        $Data['notes']                   = 'iOS In-App Purchase';
-
-        if($CurrentPlanID > 0){
-            return $this->model->where('id', $CurrentPlanID)->update($Data);
-        } else {
-            return $this->model->create($Data);
-        }
+    public function findByTransactionId(string $transactionId): ?UserSubscriptions
+    {
+        return $this->model->with('plan')
+            ->where('transaction_id', $transactionId)
+            ->first();
     }
 
-    public function AndroidAddEditUserSubscription($PlanID, $purchase_token, $StartDate, $EndDate, $status, $CurrentPlanID){
-        $plan = \App\Models\Plans::find($PlanID);
+    public function findByPurchaseToken(string $purchaseToken): ?UserSubscriptions
+    {
+        return $this->model->with('plan')
+            ->where('purchase_token', $purchaseToken)
+            ->first();
+    }
 
-        $Data                            = [];
-        $Data['user_id']                 = Auth::user()->id;
-        $Data['user_name']               = Auth::user()->name;
-        $Data['user_email']              = Auth::user()->email;
-        $Data['plan_id']                 = $PlanID;
-        $Data['receipt_id']              = null;
-        $Data['purchase_token']          = $purchase_token;
-        $Data['subscription_start_date'] = $StartDate;
-        $Data['subscription_end_date']   = $EndDate;
-        $Data['status']                  = $status;
-        $Data['payment_status']          = ($status == 1) ? 'completed' : 'pending';
-        $Data['amount']                  = $plan ? $plan->price : 0.00;
-        $Data['purchase_from']           = '1';
-        $Data['notes']                   = 'Android In-App Purchase';
+    /**
+     * Create a new subscription period row (preserves audit history instead of overwriting old rows).
+     */
+    public function createSubscriptionPeriod(User $user, Plans $plan, array $attributes): UserSubscriptions
+    {
+        return $this->model->create([
+            'user_id' => $user->id,
+            'user_name' => $user->name,
+            'user_email' => $user->email,
+            'plan_id' => $plan->id,
+            'parent_subscription_id' => null,
+            'receipt_id' => $attributes['receipt_id'] ?? null,
+            'purchase_token' => $attributes['purchase_token'] ?? null,
+            'transaction_id' => $attributes['transaction_id'] ?? null,
+            'original_transaction_id' => $attributes['original_transaction_id'] ?? null,
+            'purchase_from' => $attributes['purchase_from'] ?? '0',
+            'environment' => $attributes['environment'] ?? 'production',
+            'subscription_start_date' => $attributes['subscription_start_date'],
+            'subscription_end_date' => $attributes['subscription_end_date'],
+            'analyses_quota' => (int) ($plan->analyses_quota ?? 0),
+            'analyses_used' => 0,
+            'questions_quota' => (int) ($plan->questions_quota ?? 0),
+            'questions_used' => 0,
+            'recharge_analyses_total' => 0,
+            'recharge_analyses_used' => 0,
+            'recharge_questions_total' => 0,
+            'recharge_questions_used' => 0,
+            'amount' => $plan->price ?? 0.00,
+            'payment_status' => $attributes['payment_status'] ?? 'completed',
+            'status' => isset($attributes['status']) ? (int) $attributes['status'] : 1,
+            'notes' => $attributes['notes'] ?? null,
+            'raw_response' => $attributes['raw_response'] ?? null,
+        ]);
+    }
 
-        if($CurrentPlanID > 0){
-            return $this->model->where('id', $CurrentPlanID)->update($Data);
-        } else {
-            return $this->model->create($Data);
-        }
+    /**
+     * Atomically apply a Recharge pack to an active 12-month subscription period
+     * and record an audit row linked via parent_subscription_id.
+     */
+    public function applyRechargeToSubscription(
+        User $user,
+        UserSubscriptions $activeSub,
+        Plans $rechargePlan,
+        array $auditData
+    ): UserSubscriptions {
+        $analysesToAdd = (int) ($rechargePlan->analyses_quota ?? config('pricing.recharge_pack.analyses', 10));
+        $questionsToAdd = (int) ($rechargePlan->questions_quota ?? config('pricing.recharge_pack.questions', 50));
+
+        return DB::transaction(function () use ($user, $activeSub, $rechargePlan, $auditData, $analysesToAdd, $questionsToAdd) {
+            $lockedSub = $this->model->where('id', $activeSub->id)->lockForUpdate()->firstOrFail();
+
+            $lockedSub->increment('recharge_analyses_total', $analysesToAdd);
+            $lockedSub->increment('recharge_questions_total', $questionsToAdd);
+
+            return $this->model->create([
+                'user_id' => $user->id,
+                'user_name' => $user->name,
+                'user_email' => $user->email,
+                'plan_id' => $rechargePlan->id,
+                'parent_subscription_id' => $lockedSub->id,
+                'receipt_id' => $auditData['receipt_id'] ?? null,
+                'purchase_token' => $auditData['purchase_token'] ?? null,
+                'transaction_id' => $auditData['transaction_id'] ?? null,
+                'original_transaction_id' => $auditData['original_transaction_id'] ?? null,
+                'purchase_from' => $auditData['purchase_from'] ?? '0',
+                'environment' => $auditData['environment'] ?? 'production',
+                'subscription_start_date' => now(),
+                'subscription_end_date' => null,
+                'analyses_quota' => $analysesToAdd,
+                'analyses_used' => 0,
+                'questions_quota' => $questionsToAdd,
+                'questions_used' => 0,
+                'amount' => $rechargePlan->price ?? 0.00,
+                'payment_status' => 'completed',
+                'status' => 1,
+                'notes' => $auditData['notes'] ?? 'Recharge Pack (expires at annual renewal)',
+                'raw_response' => $auditData['raw_response'] ?? null,
+            ]);
+        });
+    }
+
+    /**
+     * Check if user has already used a specific free/trial plan slug.
+     */
+    public function hasUsedPlanSlug(int $userId, string $slug): bool
+    {
+        return $this->model->where('user_id', $userId)
+            ->whereHas('plan', fn ($q) => $q->where('plan_slug', $slug))
+            ->exists();
+    }
+
+    /**
+     * Backward-compatible wrappers (kept to avoid breaking any external callers).
+     */
+    public function AddEditUserSubscription($PlanID, $ReceiptID, $StartDate, $EndDate, $CurrentPlanID, $json = null)
+    {
+        $plan = Plans::findOrFail($PlanID);
+        $user = Auth::user();
+
+        return $this->createSubscriptionPeriod($user, $plan, [
+            'receipt_id' => $ReceiptID,
+            'purchase_from' => '0',
+            'subscription_start_date' => $StartDate,
+            'subscription_end_date' => $EndDate,
+            'status' => 1,
+            'notes' => 'iOS In-App Purchase',
+            'raw_response' => $json,
+        ]);
+    }
+
+    public function AndroidAddEditUserSubscription($PlanID, $purchase_token, $StartDate, $EndDate, $status, $CurrentPlanID)
+    {
+        $plan = Plans::findOrFail($PlanID);
+        $user = Auth::user();
+
+        return $this->createSubscriptionPeriod($user, $plan, [
+            'purchase_token' => $purchase_token,
+            'purchase_from' => '1',
+            'subscription_start_date' => $StartDate,
+            'subscription_end_date' => $EndDate,
+            'status' => $status,
+            'payment_status' => ((int) $status === 1) ? 'completed' : 'pending',
+            'notes' => 'Android In-App Purchase',
+        ]);
     }
 }

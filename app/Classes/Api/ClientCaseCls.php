@@ -348,44 +348,41 @@ class ClientCaseCls
                 return General::setResponse('VALIDATION_ERROR', 'Case not found.');
             }
 
-            // Quota / Entitlement enforcement
-            // if (! $user->canRunAnalysis()) {
-            //     $response = General::setResponse('VALIDATION_ERROR', 'You have used all 3 free analyses. Please upgrade to Negomaster Pro or purchase a Single Analysis to continue.');
-            //     $response['code'] = 403;
-            //     $response['error_code'] = 'QUOTA_EXCEEDED';
-            //     $response['free_analyses_used'] = (int)$user->free_analyses_used;
-            //     $response['paid_credits_remaining'] = $user->getPaidCredits();
-            //     return $response;
-            // }
+            // Atomic Quota / Entitlement enforcement (Pricing v2: Business pool or Individual base->recharge)
+            $quotaService = app(\App\Services\QuotaService::class);
+            $consumption = $quotaService->consumeAnalysis($user);
 
-            // Determine quota usage and entitlements
-            $canExportPdf = false;
-            $isFullProfile = false;
+            if (! $consumption['allowed']) {
+                $summary = $quotaService->getSummary($user);
+                $response = General::setResponse('VALIDATION_ERROR', $consumption['message']);
+                $response['code'] = 403;
+                $response['error_code'] = $consumption['error_code'];
+                $response['can_buy_recharge'] = (bool) ($consumption['can_buy_recharge'] ?? false);
+                $response['analyses_remaining'] = $summary['analyses_remaining'];
+                $response['questions_remaining'] = $summary['questions_remaining'];
+                $response['free_analyses_used'] = (int) $summary['analyses_used'];
+                $response['paid_credits_remaining'] = (int) $summary['recharge_analyses_remaining'];
 
-            if ($user->isUnlimited()) {
-                $canExportPdf = true;
-                $isFullProfile = true;
-            } elseif ($user->paid_analyses_credits > 0) {
-                $user->decrement('paid_analyses_credits');
-                $canExportPdf = true;
-                $isFullProfile = true;
-            } else {
-                $user->increment('free_analyses_used');
-                $canExportPdf = false;
-                $isFullProfile = false;
+                return $response;
             }
+
+            $canExportPdf = (bool) ($consumption['can_export_pdf'] ?? false);
+            $isFullProfile = (bool) ($consumption['is_full_profile'] ?? true);
 
             $clientCase->can_export_pdf = $canExportPdf;
             $clientCase->is_full_profile = $isFullProfile;
             $clientCase->save();
 
-            // Create a tracking record in ai_jobs
+            // Create a tracking record in ai_jobs with exact quota source for reliable refunds
             $aiJob = AiJob::create([
                 'user_id' => $user->id,
                 'case_id' => $clientCase->id,
                 'job_type' => 'analyze_case',
                 'status' => 'pending',
                 'attempts' => 0,
+                'quota_source' => $consumption['source'],
+                'quota_subscription_id' => $consumption['subscription_id'],
+                'quota_business_id' => $consumption['business_id'],
             ]);
 
             $locale = request()->input('lang', request()->header('Accept-Language', 'en'));
@@ -400,15 +397,20 @@ class ClientCaseCls
             // Auto-trigger background queue worker (no separate worker process needed)
             $this->spawnQueueWorker();
 
+            $summary = $quotaService->getSummary($user);
             $response = General::setResponse('SUCCESS', 'Analysis queued. You will be notified when complete.');
             $response['job_id'] = $aiJob->id;
             $response['case_id'] = $clientCase->id;
             $response['status'] = 'pending';
             $response['can_export_pdf'] = $canExportPdf;
             $response['is_full_profile'] = $isFullProfile;
-            $response['free_analyses_remaining'] = $user->getRemainingFreeAnalyses();
-            $response['paid_credits_remaining'] = $user->getPaidCredits();
-            $response['total_analyses_remaining'] = $user->getTotalAvailableAnalyses();
+            $response['analyses_remaining'] = $summary['analyses_remaining'];
+            $response['low_analyses_alert'] = (bool) $summary['low_analyses_alert'];
+            $response['questions_remaining'] = $summary['questions_remaining'];
+            $response['can_buy_recharge'] = (bool) $summary['can_buy_recharge'];
+            $response['free_analyses_remaining'] = (int) ($summary['analyses_remaining'] ?? 0);
+            $response['paid_credits_remaining'] = (int) $summary['recharge_analyses_remaining'];
+            $response['total_analyses_remaining'] = $summary['analyses_remaining'];
 
             return $response;
         } catch (Exception $e) {
@@ -568,6 +570,15 @@ class ClientCaseCls
 
             if (! $case) {
                 return General::setResponse('VALIDATION_ERROR', 'Case not found.');
+            }
+
+            $user = Auth::user();
+            if ($user && ! $user->canExportCasePdf($case)) {
+                $resp = General::setResponse('VALIDATION_ERROR', 'PDF export is available for Free Trial, Pro subscribers, and active organization accounts. Please subscribe to export PDFs.');
+                $resp['code'] = 403;
+                $resp['error_code'] = 'FEATURE_LOCKED';
+
+                return $resp;
             }
 
             if (empty($case->action_plan)) {
