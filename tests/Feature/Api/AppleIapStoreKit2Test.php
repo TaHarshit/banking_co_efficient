@@ -2,7 +2,11 @@
 
 namespace Tests\Feature\Api;
 
+use App\Classes\Api\ClientCaseCls;
 use App\Classes\Api\UserSubscriptionsCls;
+use App\Jobs\AnalyzeCaseJob;
+use App\Jobs\GeneratePlanJob;
+use App\Models\ClientCase;
 use App\Models\Plans;
 use App\Models\User;
 use App\Models\UserSubscriptions;
@@ -11,6 +15,7 @@ use App\Services\QuotaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Mockery;
 use Readdle\AppStoreServerAPI\ResponseBodyV2;
 use Tests\TestCase;
@@ -393,5 +398,135 @@ class AppleIapStoreKit2Test extends TestCase
             ->assertStatus(200);
 
         $this->assertEquals(0, UserSubscriptions::where('transaction_id', $initialTxId)->first()->status);
+    }
+
+    /** @test */
+    public function it_deducts_credits_on_generate_plan_every_time_and_not_on_analyze_case()
+    {
+        Queue::fake();
+
+        $user = $this->makeUser();
+        $this->actingAs($user, 'api');
+
+        $monthly = Plans::where('plan_slug', 'pro_monthly')->first();
+        $sub = UserSubscriptions::create([
+            'user_id' => $user->id,
+            'plan_id' => $monthly->id,
+            'subscription_start_date' => now()->subMinute(),
+            'subscription_end_date' => now()->addMonth(),
+            'analyses_quota' => 8,
+            'analyses_used' => 0,
+            'questions_quota' => 42,
+            'questions_used' => 0,
+            'status' => 1,
+            'payment_status' => 'completed',
+        ]);
+
+        $clientCase = ClientCase::create([
+            'user_id' => $user->id,
+            'client_alias' => 'Acme',
+            'case_reference' => 'CASE-' . uniqid(),
+            'context_overview' => 'Negotiation overview',
+            'ai_analysis' => ['summary' => 'Existing summary'],
+        ]);
+
+        $caseCls = app(ClientCaseCls::class);
+
+        // AnalyzeCase must NOT deduct credits
+        $analyzeResp = $caseCls->AnalyzeCase(['case_id' => $clientCase->id]);
+        $this->assertEquals(200, $analyzeResp['code']);
+        $sub->refresh();
+        $this->assertEquals(0, $sub->analyses_used);
+        Queue::assertPushed(AnalyzeCaseJob::class);
+
+        // First GeneratePlan deducts 1 credit
+        $planResp1 = $caseCls->GeneratePlan(['case_id' => $clientCase->id]);
+        $this->assertEquals(200, $planResp1['code']);
+        $sub->refresh();
+        $this->assertEquals(1, $sub->analyses_used);
+        $this->assertEquals(7, $planResp1['analyses_remaining']);
+
+        // Second GeneratePlan on the SAME case deducts another credit
+        $planResp2 = $caseCls->GeneratePlan(['case_id' => $clientCase->id]);
+        $this->assertEquals(200, $planResp2['code']);
+        $sub->refresh();
+        $this->assertEquals(2, $sub->analyses_used);
+        $this->assertEquals(6, $planResp2['analyses_remaining']);
+        Queue::assertPushed(GeneratePlanJob::class, 2);
+    }
+
+    /** @test */
+    public function it_cancels_free_plan_on_pro_upgrade_and_tracks_is_first_time_user()
+    {
+        $user = $this->makeUser();
+        $this->actingAs($user, 'api');
+
+        $svc = app(UserSubscriptionsCls::class);
+
+        // Brand-new user is first-time and can see free plans
+        $before = $svc->GetUserCurrentPlan([]);
+        $this->assertEquals(200, $before['code']);
+        $this->assertTrue($before['data']['is_first_time_user']);
+        $this->assertTrue($before['plans']->contains(fn ($p) => $p->isFree()));
+
+        // Activate free trial (30 days remaining)
+        $trial = Plans::where('plan_slug', 'free_trial')->first();
+        $trialResp = $svc->CompletePayment(['plan_id' => $trial->id]);
+        $this->assertEquals(200, $trialResp['code']);
+        $freeSub = UserSubscriptions::where('user_id', $user->id)->where('plan_id', $trial->id)->first();
+        $this->assertEquals(1, $freeSub->status);
+
+        // Upgrade to Pro Monthly (even with shorter Sandbox 5-minute end date!)
+        $mockApple = Mockery::mock(AppleAppStoreService::class);
+        $mockApple->shouldReceive('verifySignedTransaction')
+            ->once()
+            ->andReturn([
+                'ok' => true,
+                'transaction' => [
+                    'product_id' => 'com.negomaster.monthly',
+                    'transaction_id' => '2000000444001',
+                    'original_transaction_id' => '2000000444000',
+                    'start_date' => now()->subSeconds(5),
+                    'end_date' => now()->addMinutes(5),
+                    'revocation_date' => null,
+                    'environment' => 'sandbox',
+                ],
+                'raw_body' => '{}',
+            ]);
+        $mockApple->shouldReceive('isConfiguredForServerApi')->andReturn(false);
+        $this->app->instance(AppleAppStoreService::class, $mockApple);
+
+        $svc = app(UserSubscriptionsCls::class);
+        $upgrade = $svc->CompletePayment(['signed_transaction' => 'upgrade.jws.token']);
+        $this->assertEquals(200, $upgrade['code']);
+
+        // Free trial row MUST be cancelled immediately
+        $freeSub->refresh();
+        $this->assertEquals(0, $freeSub->status);
+
+        // Current plan MUST return Pro Monthly (not the cancelled free trial!)
+        $current = $svc->GetUserCurrentPlan([]);
+        $this->assertEquals('pro_monthly', $current['data']['plan_slug']);
+        $this->assertFalse($current['data']['is_first_time_user']);
+        $this->assertFalse($current['plans']->contains(fn ($p) => $p->isFree()));
+
+        // Direct Pro user also cannot claim free trial afterwards
+        $user2 = $this->makeUser();
+        $this->actingAs($user2, 'api');
+        $monthly = Plans::where('plan_slug', 'pro_monthly')->first();
+        UserSubscriptions::create([
+            'user_id' => $user2->id,
+            'plan_id' => $monthly->id,
+            'subscription_start_date' => now()->subMinute(),
+            'subscription_end_date' => now()->addMonth(),
+            'analyses_quota' => 8,
+            'questions_quota' => 42,
+            'status' => 1,
+            'payment_status' => 'completed',
+        ]);
+
+        $blockedFree = $svc->CompletePayment(['plan_id' => $trial->id]);
+        $this->assertEquals(403, $blockedFree['code']);
+        $this->assertEquals('TRIAL_ALREADY_USED', $blockedFree['error_code']);
     }
 }

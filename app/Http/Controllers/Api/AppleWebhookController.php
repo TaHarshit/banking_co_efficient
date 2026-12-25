@@ -136,6 +136,10 @@ class AppleWebhookController extends Controller
 
         $isActive = Carbon::parse($endDate)->gte(now()) && empty($tx['revocation_date']);
 
+        if ($isActive && $plan->isPro()) {
+            $this->subscriptionsRepository->cancelActiveFreePlans($user->id);
+        }
+
         $this->subscriptionsRepository->createSubscriptionPeriod($user, $plan, [
             'transaction_id' => $transactionId,
             'original_transaction_id' => $originalTxId,

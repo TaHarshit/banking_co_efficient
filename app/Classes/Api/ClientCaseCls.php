@@ -348,41 +348,28 @@ class ClientCaseCls
                 return General::setResponse('VALIDATION_ERROR', 'Case not found.');
             }
 
-            // Atomic Quota / Entitlement enforcement (Pricing v2: Business pool or Individual base->recharge)
+            // Credit deduction now happens on GeneratePlan, not AnalyzeCase.
+            // Still read current entitlement summary for PDF export & profiling flags.
             $quotaService = app(\App\Services\QuotaService::class);
-            $consumption = $quotaService->consumeAnalysis($user);
+            $summary = $quotaService->getSummary($user);
 
-            if (! $consumption['allowed']) {
-                $summary = $quotaService->getSummary($user);
-                $response = General::setResponse('VALIDATION_ERROR', $consumption['message']);
-                $response['code'] = 403;
-                $response['error_code'] = $consumption['error_code'];
-                $response['can_buy_recharge'] = (bool) ($consumption['can_buy_recharge'] ?? false);
-                $response['analyses_remaining'] = $summary['analyses_remaining'];
-                $response['questions_remaining'] = $summary['questions_remaining'];
-                $response['free_analyses_used'] = (int) $summary['analyses_used'];
-                $response['paid_credits_remaining'] = (int) $summary['recharge_analyses_remaining'];
-
-                return $response;
-            }
-
-            $canExportPdf = (bool) ($consumption['can_export_pdf'] ?? false);
-            $isFullProfile = (bool) ($consumption['is_full_profile'] ?? true);
+            $canExportPdf = (bool) ($summary['can_export_pdf'] ?? false);
+            $isFullProfile = (bool) ($summary['full_profiling'] ?? true);
 
             $clientCase->can_export_pdf = $canExportPdf;
             $clientCase->is_full_profile = $isFullProfile;
             $clientCase->save();
 
-            // Create a tracking record in ai_jobs with exact quota source for reliable refunds
+            // Create a tracking record in ai_jobs (no quota consumed on AnalyzeCase)
             $aiJob = AiJob::create([
                 'user_id' => $user->id,
                 'case_id' => $clientCase->id,
                 'job_type' => 'analyze_case',
                 'status' => 'pending',
                 'attempts' => 0,
-                'quota_source' => $consumption['source'],
-                'quota_subscription_id' => $consumption['subscription_id'],
-                'quota_business_id' => $consumption['business_id'],
+                'quota_source' => 'none',
+                'quota_subscription_id' => null,
+                'quota_business_id' => null,
             ]);
 
             $locale = request()->input('lang', request()->header('Accept-Language', 'en'));
@@ -443,6 +430,24 @@ class ClientCaseCls
                 return General::setResponse('VALIDATION_ERROR', 'Missing AI analysis data. Please run AI analysis first.');
             }
 
+            // Atomic Quota / Entitlement enforcement on every plan generation (Pricing v2: Business pool or Individual base->recharge)
+            $quotaService = app(\App\Services\QuotaService::class);
+            $consumption = $quotaService->consumeAnalysis($user);
+
+            if (! $consumption['allowed']) {
+                $summary = $quotaService->getSummary($user);
+                $response = General::setResponse('VALIDATION_ERROR', $consumption['message']);
+                $response['code'] = 403;
+                $response['error_code'] = $consumption['error_code'];
+                $response['can_buy_recharge'] = (bool) ($consumption['can_buy_recharge'] ?? false);
+                $response['analyses_remaining'] = $summary['analyses_remaining'];
+                $response['questions_remaining'] = $summary['questions_remaining'];
+                $response['free_analyses_used'] = (int) $summary['analyses_used'];
+                $response['paid_credits_remaining'] = (int) $summary['recharge_analyses_remaining'];
+
+                return $response;
+            }
+
             $caseData = $postData['case_data'] ?? [
                 'client_id' => $clientCase->client_id,
                 'client_alias' => $clientCase->client_alias ?? 'Client',
@@ -450,13 +455,16 @@ class ClientCaseCls
                 'case_details' => ! empty($clientCase->case_details) ? $clientCase->case_details : (object) [],
             ];
 
-            // Create a tracking record in ai_jobs
+            // Create a tracking record in ai_jobs with exact quota source for reliable refunds
             $aiJob = AiJob::create([
                 'user_id' => $user->id,
                 'case_id' => $clientCase->id,
                 'job_type' => 'generate_plan',
                 'status' => 'pending',
                 'attempts' => 0,
+                'quota_source' => $consumption['source'],
+                'quota_subscription_id' => $consumption['subscription_id'],
+                'quota_business_id' => $consumption['business_id'],
             ]);
 
             $userQuestion = $postData['user_question']
@@ -484,10 +492,18 @@ class ClientCaseCls
             // Auto-trigger background queue worker (no separate worker process needed)
             $this->spawnQueueWorker();
 
+            $summary = $quotaService->getSummary($user);
             $response = General::setResponse('SUCCESS', 'Plan generation queued. You will be notified when complete.');
             $response['job_id'] = $aiJob->id;
             $response['case_id'] = $clientCase->id;
             $response['status'] = 'pending';
+            $response['analyses_remaining'] = $summary['analyses_remaining'];
+            $response['low_analyses_alert'] = (bool) $summary['low_analyses_alert'];
+            $response['questions_remaining'] = $summary['questions_remaining'];
+            $response['can_buy_recharge'] = (bool) $summary['can_buy_recharge'];
+            $response['free_analyses_remaining'] = (int) ($summary['analyses_remaining'] ?? 0);
+            $response['paid_credits_remaining'] = (int) $summary['recharge_analyses_remaining'];
+            $response['total_analyses_remaining'] = $summary['analyses_remaining'];
 
             return $response;
         } catch (Exception $e) {

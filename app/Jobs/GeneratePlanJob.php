@@ -333,6 +333,18 @@ class GeneratePlanJob implements ShouldQueue
             'error_message' => $error,
         ]);
 
+        // Refund exact analysis quota/credit bucket consumed (idempotent via quota_refunded_at)
+        try {
+            app(\App\Services\QuotaService::class)->refundAnalysis(
+                $aiJob->quota_subscription_id,
+                $aiJob->quota_business_id,
+                $aiJob->quota_source,
+                $aiJob
+            );
+        } catch (\Exception $refEx) {
+            Log::warning('[GeneratePlanJob] Failed to refund quota on failure: ' . $refEx->getMessage());
+        }
+
         $caseLabel = $alias ? "for case \"{$alias}\"" : '';
         \App\General\General::sendNotificationV1(
             $this->userId,
@@ -357,6 +369,17 @@ class GeneratePlanJob implements ShouldQueue
                 'status' => 'failed',
                 'error_message' => $exception->getMessage(),
             ]);
+
+            try {
+                app(\App\Services\QuotaService::class)->refundAnalysis(
+                    $aiJob->quota_subscription_id,
+                    $aiJob->quota_business_id,
+                    $aiJob->quota_source,
+                    $aiJob
+                );
+            } catch (\Exception $refEx) {
+                Log::warning('[GeneratePlanJob] Failed to refund quota on hard failure: ' . $refEx->getMessage());
+            }
         }
     }
 }

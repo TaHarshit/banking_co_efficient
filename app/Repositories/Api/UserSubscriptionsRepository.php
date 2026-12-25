@@ -23,6 +23,8 @@ class UserSubscriptionsRepository extends BaseRepository
 
     /**
      * Get the latest recurring/period subscription for a user (excludes one-time recharge audit rows).
+     * Prefers active subscriptions over cancelled/expired ones so a cancelled free trial with a
+     * longer end date never hides a newly purchased Pro subscription.
      */
     public function GetUserPlan($userId = null)
     {
@@ -31,10 +33,23 @@ class UserSubscriptionsRepository extends BaseRepository
             return null;
         }
 
-        return $this->model->where('user_id', $userId)
+        $baseQuery = $this->model->where('user_id', $userId)
             ->whereNull('parent_subscription_id')
             ->whereNotNull('subscription_end_date')
-            ->with('plan')
+            ->with('plan');
+
+        $active = (clone $baseQuery)
+            ->where('status', 1)
+            ->where('subscription_end_date', '>=', now())
+            ->orderBy('subscription_end_date', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->first();
+
+        if ($active) {
+            return $active;
+        }
+
+        return (clone $baseQuery)
             ->orderBy('subscription_end_date', 'DESC')
             ->orderBy('id', 'DESC')
             ->first();
@@ -167,6 +182,40 @@ class UserSubscriptionsRepository extends BaseRepository
         return $this->model->where('user_id', $userId)
             ->whereHas('plan', fn ($q) => $q->where('plan_slug', $slug))
             ->exists();
+    }
+
+    /**
+     * Check if user has ANY subscription history (free trial, launch, or paid Pro).
+     * Used to determine `is_first_time_user` and free-plan eligibility.
+     */
+    public function hasAnySubscriptionHistory(int $userId): bool
+    {
+        return $this->model->withTrashed()
+            ->where('user_id', $userId)
+            ->whereNull('parent_subscription_id')
+            ->exists();
+    }
+
+    /**
+     * Immediately deactivate any active free/trial/launch subscription rows for a user
+     * when they upgrade to a paid Pro subscription (monthly or yearly).
+     */
+    public function cancelActiveFreePlans(int $userId): int
+    {
+        return $this->model->where('user_id', $userId)
+            ->whereNull('parent_subscription_id')
+            ->where('status', 1)
+            ->where(function ($q) {
+                $q->where('purchase_from', 'free')
+                    ->orWhereHas('plan', function ($pq) {
+                        $pq->whereIn('plan_slug', ['free_trial', 'launch'])
+                            ->orWhere('price', '<=', 0);
+                    });
+            })
+            ->update([
+                'status' => 0,
+                'notes' => 'Cancelled automatically upon Pro subscription upgrade',
+            ]);
     }
 
     /**

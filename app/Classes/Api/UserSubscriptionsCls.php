@@ -181,16 +181,16 @@ class UserSubscriptionsCls
             return $resp;
         }
 
-        if ($plan->plan_slug && $this->UserSubscriptionsRep->hasUsedPlanSlug($user->id, $plan->plan_slug)) {
+        if ($this->UserSubscriptionsRep->hasAnySubscriptionHistory($user->id)) {
             $existing = $this->quotaService->getActiveSubscription($user);
-            if ($existing) {
+            if ($existing && $plan->plan_slug && $this->UserSubscriptionsRep->hasUsedPlanSlug($user->id, $plan->plan_slug)) {
                 $data = General::setResponse('SUCCESS', 'Plan is already active.');
                 $data['data'] = $this->buildUserCurrentPlanData($user);
 
                 return $data;
             }
 
-            $resp = General::setResponse('VALIDATION_ERROR', 'This free offer has already been used on your account.');
+            $resp = General::setResponse('VALIDATION_ERROR', 'This free offer is only available for first-time users.');
             $resp['code'] = 403;
             $resp['error_code'] = 'TRIAL_ALREADY_USED';
 
@@ -386,6 +386,10 @@ class UserSubscriptionsCls
             ]);
         }
 
+        if ($status === 1 && $planObj->isPro()) {
+            $this->UserSubscriptionsRep->cancelActiveFreePlans($user->id);
+        }
+
         $this->UserSubscriptionsRep->createSubscriptionPeriod($user, $planObj, [
             'purchase_token' => $purchaseToken,
             'transaction_id' => $transactionId,
@@ -529,6 +533,10 @@ class UserSubscriptionsCls
         }
 
         $isActive = Carbon::parse($endDate)->gte(now());
+
+        if ($isActive && $planObj->isPro()) {
+            $this->UserSubscriptionsRep->cancelActiveFreePlans($user->id);
+        }
 
         $this->UserSubscriptionsRep->createSubscriptionPeriod($user, $planObj, [
             'receipt_id' => $receiptId,
@@ -703,6 +711,11 @@ class UserSubscriptionsCls
             $availablePlans = $this->PlansRep->GetPlans();
             $planData = $this->buildUserCurrentPlanData($user, true);
 
+            // Hide free/trial/launch plans from users who are no longer first-time users
+            if (! ($planData['is_first_time_user'] ?? true)) {
+                $availablePlans = $availablePlans->reject(fn ($plan) => $plan->isFree())->values();
+            }
+
             $data = General::setResponse('SUCCESS', 'Success.');
             $data['data'] = $planData;
             $data['plans'] = $availablePlans;
@@ -779,6 +792,7 @@ class UserSubscriptionsCls
 
         // 2. Individual user
         $userSubPlan = $this->UserSubscriptionsRep->GetUserPlan($user->id);
+        $isFirstTimeUser = ! $this->UserSubscriptionsRep->hasAnySubscriptionHistory($user->id);
 
         if ($refreshStoreStatus && $userSubPlan) {
             $this->refreshStoreSubscriptionStatus($userSubPlan);
@@ -799,6 +813,7 @@ class UserSubscriptionsCls
                 'user_name' => $user->name,
                 'user_email' => $user->email,
                 'is_subscribed' => true,
+                'is_first_time_user' => $isFirstTimeUser,
                 'subscription_type' => 'individual',
                 'status' => 1,
                 'status_text' => 'Active',
@@ -829,6 +844,7 @@ class UserSubscriptionsCls
                 'user_name' => $user->name,
                 'user_email' => $user->email,
                 'is_subscribed' => true,
+                'is_first_time_user' => $isFirstTimeUser,
                 'subscription_type' => 'individual',
                 'status' => 1,
                 'status_text' => 'Launch Access (Unlimited)',
@@ -859,6 +875,7 @@ class UserSubscriptionsCls
             'user_name' => $user->name,
             'user_email' => $user->email,
             'is_subscribed' => false,
+            'is_first_time_user' => $isFirstTimeUser,
             'subscription_type' => 'individual',
             'status' => 0,
             'status_text' => $userSubPlan ? 'Expired' : 'No Active Plan',
@@ -983,6 +1000,7 @@ class UserSubscriptionsCls
             'user_name' => $data['user_name'] ?? null,
             'user_email' => $data['user_email'] ?? null,
             'is_subscribed' => (bool) ($data['is_subscribed'] ?? false),
+            'is_first_time_user' => (bool) ($data['is_first_time_user'] ?? false),
             'subscription_type' => $data['subscription_type'] ?? 'individual',
             'scope' => $data['scope'] ?? 'none',
             'pricing_phase' => $data['pricing_phase'] ?? config('pricing.phase', 'post_launch'),
