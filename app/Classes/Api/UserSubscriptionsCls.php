@@ -11,6 +11,7 @@ use App\Models\UserSubscriptions;
 use App\Repositories\Api\PlansRepository;
 use App\Repositories\Api\UserRepository;
 use App\Repositories\Api\UserSubscriptionsRepository;
+use App\Services\AppleAppStoreService;
 use App\Services\QuotaService;
 use Carbon\Carbon;
 use Exception;
@@ -25,17 +26,20 @@ class UserSubscriptionsCls
     protected $PlansRep;
     protected $UserRep;
     protected $quotaService;
+    protected $appleAppStoreService;
 
     public function __construct(
         UserSubscriptionsRepository $UserSubscriptionsRep,
         PlansRepository $PlansRep,
         UserRepository $UserRep,
-        ?QuotaService $quotaService = null
+        ?QuotaService $quotaService = null,
+        ?AppleAppStoreService $appleAppStoreService = null
     ) {
         $this->UserSubscriptionsRep = $UserSubscriptionsRep;
         $this->PlansRep = $PlansRep;
         $this->UserRep = $UserRep;
         $this->quotaService = $quotaService ?? app(QuotaService::class);
+        $this->appleAppStoreService = $appleAppStoreService ?? app(AppleAppStoreService::class);
     }
 
     public function InitPayment($postData)
@@ -131,8 +135,19 @@ class UserSubscriptionsCls
                 return General::setResponse('UNAUTHORIZED', 'User not authenticated.');
             }
 
-            // 1. Direct Launch / Free Trial enrollment (no store receipt required)
-            if (! empty($postData['plan_id']) && empty($postData['purchase_token']) && empty($postData['receipt_id'])) {
+            // 1. Direct Launch / Free Trial enrollment (no store receipt or StoreKit 2 transaction required)
+            $hasAppleTransaction = ! empty($postData['transaction_id'])
+                || ! empty($postData['transactionId'])
+                || ! empty($postData['signed_transaction'])
+                || ! empty($postData['jws_representation'])
+                || ! empty($postData['signedTransactionInfo']);
+
+            if (
+                ! empty($postData['plan_id'])
+                && empty($postData['purchase_token'])
+                && empty($postData['receipt_id'])
+                && ! $hasAppleTransaction
+            ) {
                 $checkPlan = Plans::find($postData['plan_id']);
                 if ($checkPlan && $checkPlan->isFree()) {
                     return $this->enrollFreeOrLaunchPlan($user, $checkPlan);
@@ -391,33 +406,75 @@ class UserSubscriptionsCls
     }
 
     /**
-     * Handle Apple iOS verifyReceipt purchase verification (fail-closed, idempotent, max-expiry selection).
+     * Handle Apple iOS purchase verification.
+     * Supports StoreKit 2 JWS (signed_transaction), App Store Server API (transaction_id),
+     * and legacy StoreKit 1 verifyReceipt (receipt_id) fallback during migration.
      */
     protected function handleApplePurchase($user, array $postData): array
     {
-        $requiredValidate = Validate::required($postData, ['receipt_id']);
-        if ($requiredValidate->fails()) {
-            return General::setResponse('VALIDATION_ERROR', $requiredValidate->errors()->first());
+        $signedTransaction = trim((string) (
+            $postData['signed_transaction']
+            ?? $postData['jws_representation']
+            ?? $postData['signedTransactionInfo']
+            ?? ''
+        ));
+        $transactionIdInput = trim((string) (
+            $postData['transaction_id']
+            ?? $postData['transactionId']
+            ?? ''
+        ));
+        $receiptId = $postData['receipt_id'] ?? null;
+
+        $matchedTx = null;
+        $environment = null;
+        $rawBody = null;
+
+        if ($signedTransaction !== '') {
+            // 1. Preferred: StoreKit 2 JWS signed transaction verified locally via Apple Root CA - G3
+            $verification = $this->appleAppStoreService->verifySignedTransaction($signedTransaction);
+            if (! $verification['ok'] || empty($verification['transaction'])) {
+                return General::setResponse('VALIDATION_ERROR', $verification['message'] ?? 'Invalid Apple signed transaction.');
+            }
+
+            $matchedTx = $verification['transaction'];
+            $environment = $matchedTx['environment'] ?? 'sandbox';
+            $rawBody = $verification['raw_body'] ?? null;
+        } elseif ($transactionIdInput !== '') {
+            // 2. Modern: App Store Server API lookup by transactionId
+            $verification = $this->appleAppStoreService->getTransactionInfo($transactionIdInput);
+            if (! $verification['ok'] || empty($verification['transaction'])) {
+                return General::setResponse('VALIDATION_ERROR', $verification['message'] ?? 'Apple transaction verification failed.');
+            }
+
+            $matchedTx = $verification['transaction'];
+            $environment = $verification['environment'] ?? ($matchedTx['environment'] ?? 'sandbox');
+            $rawBody = $verification['raw_body'] ?? null;
+        } elseif (! empty($receiptId)) {
+            // 3. Legacy fallback: StoreKit 1 verifyReceipt (kept for older iOS app builds)
+            Log::warning('[Apple In-App] Legacy verifyReceipt fallback used.', ['user_id' => $user->id]);
+
+            $verification = $this->verifyAppleReceipt($receiptId);
+            if (! $verification['ok']) {
+                $data = General::setResponse('VALIDATION_ERROR', $verification['message']);
+                $data['data'] = $verification['body'] ?? (object) [];
+
+                return $data;
+            }
+
+            $matchedTx = $this->extractLatestAppleTransaction($verification['decoded']);
+            $environment = $verification['environment'];
+            $rawBody = $verification['raw_body'];
+        } else {
+            return General::setResponse('VALIDATION_ERROR', 'A signed_transaction, transaction_id, or receipt_id is required.');
         }
 
-        $receiptId = $postData['receipt_id'];
-        $verification = $this->verifyAppleReceipt($receiptId);
-
-        if (! $verification['ok']) {
-            $data = General::setResponse('VALIDATION_ERROR', $verification['message']);
-            $data['data'] = $verification['body'] ?? (object) [];
-
-            return $data;
-        }
-
-        $res = $verification['decoded'];
-        $environment = $verification['environment'];
-        $rawBody = $verification['raw_body'];
-
-        // Find latest matching transaction strictly from Apple's response
-        $matchedTx = $this->extractLatestAppleTransaction($res);
         if (! $matchedTx || empty($matchedTx['product_id'])) {
-            return General::setResponse('VALIDATION_ERROR', 'No valid transaction found in Apple receipt.');
+            return General::setResponse('VALIDATION_ERROR', 'No valid transaction found in Apple response.');
+        }
+
+        // Reject refunded / revoked transactions
+        if (! empty($matchedTx['revocation_date'])) {
+            return General::setResponse('VALIDATION_ERROR', 'This Apple transaction has been refunded or revoked.');
         }
 
         $productId = $matchedTx['product_id'];
@@ -831,24 +888,53 @@ class UserSubscriptionsCls
     {
         $from = (string) $userSubPlan->purchase_from;
 
-        if (($from === '0' || $from === 'ios') && ! empty($userSubPlan->receipt_id)) {
-            try {
-                $verification = $this->verifyAppleReceipt($userSubPlan->receipt_id, 3);
-                if ($verification['ok']) {
-                    $latest = $this->extractLatestAppleTransaction($verification['decoded']);
-                    if ($latest) {
+        if ($from === '0' || $from === 'ios') {
+            // Prefer modern App Store Server API when original_transaction_id is available
+            if (! empty($userSubPlan->original_transaction_id) && $this->appleAppStoreService->isConfiguredForServerApi()) {
+                try {
+                    $statusRes = $this->appleAppStoreService->getAllSubscriptionStatuses((string) $userSubPlan->original_transaction_id);
+                    if ($statusRes['ok'] && ! empty($statusRes['transaction'])) {
+                        $latest = $statusRes['transaction'];
                         if (! empty($latest['start_date'])) {
                             $userSubPlan->subscription_start_date = $latest['start_date'];
                         }
                         if (! empty($latest['end_date'])) {
                             $userSubPlan->subscription_end_date = $latest['end_date'];
-                            $userSubPlan->status = Carbon::parse($latest['end_date'])->gte(now()) ? 1 : 0;
+                            $isRevoked = ! empty($latest['revocation_date']);
+                            $userSubPlan->status = (! $isRevoked && Carbon::parse($latest['end_date'])->gte(now())) ? 1 : 0;
+                            if ($isRevoked) {
+                                $userSubPlan->payment_status = 'refunded';
+                            }
                         }
                         $userSubPlan->save();
+
+                        return;
                     }
+                } catch (\Exception $e) {
+                    Log::warning('[Apple StoreKit 2] Subscription status refresh failed: ' . $e->getMessage());
                 }
-            } catch (\Exception $e) {
-                Log::warning('[Apple In-App] Receipt refresh failed: ' . $e->getMessage());
+            }
+
+            // Legacy fallback for old StoreKit 1 rows
+            if (! empty($userSubPlan->receipt_id)) {
+                try {
+                    $verification = $this->verifyAppleReceipt($userSubPlan->receipt_id, 3);
+                    if ($verification['ok']) {
+                        $latest = $this->extractLatestAppleTransaction($verification['decoded']);
+                        if ($latest) {
+                            if (! empty($latest['start_date'])) {
+                                $userSubPlan->subscription_start_date = $latest['start_date'];
+                            }
+                            if (! empty($latest['end_date'])) {
+                                $userSubPlan->subscription_end_date = $latest['end_date'];
+                                $userSubPlan->status = Carbon::parse($latest['end_date'])->gte(now()) ? 1 : 0;
+                            }
+                            $userSubPlan->save();
+                        }
+                    }
+                } catch (\Exception $e) {
+                    Log::warning('[Apple In-App] Receipt refresh failed: ' . $e->getMessage());
+                }
             }
         } elseif (($from === '1' || $from === 'android') && ! empty($userSubPlan->purchase_token)) {
             try {

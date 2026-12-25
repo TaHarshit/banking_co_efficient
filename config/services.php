@@ -53,9 +53,21 @@ return [
     ],
 
     'apple_iap' => [
+        // Legacy verifyReceipt (fallback during StoreKit 2 migration)
         'live_url'    => env('LIVE_IN_APP_PURCHASE_VERIFY_RECEIPT_URL', 'https://buy.itunes.apple.com/verifyReceipt'),
         'sandbox_url' => env('SANDBOX_IN_APP_PURCHASE_VERIFY_RECEIPT_URL', env('SANBOX_IN_APP_PURCHASE_VERIFY_RECEIPT_URL', 'https://sandbox.itunes.apple.com/verifyReceipt')),
         'password'    => env('IN_APP_PURCHASE_PASSWORD'),
+
+        // Modern App Store Server API & StoreKit 2 JWS
+        'issuer_id'        => env('APPLE_IAP_ISSUER_ID'),
+        'key_id'           => env('APPLE_IAP_KEY_ID'),
+        'private_key_path' => env('APPLE_IAP_PRIVATE_KEY_PATH'),
+        'private_key'      => env('APPLE_IAP_PRIVATE_KEY'),
+        'bundle_id'        => env('APPLE_IAP_BUNDLE_ID'),
+        'root_cert_path'   => env('APPLE_IAP_ROOT_CERT_PATH', storage_path('certs/apple/AppleRootCA-G3.cer')),
+        'environment'      => env('APPLE_IAP_ENVIRONMENT', env('APP_ENV') === 'production' ? 'production' : 'sandbox'),
+        'api_live_url'     => 'https://api.storekit.itunes.apple.com',
+        'api_sandbox_url'  => 'https://api.storekit-sandbox.itunes.apple.com',
     ],
 
     'google_play' => [

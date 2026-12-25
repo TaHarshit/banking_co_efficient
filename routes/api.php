@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\BookController;
 Route::GET('user/reset_password/{token}', [UserController::class, 'ResetPassword'])->name('password.reset');
 Route::POST('user/update_password', [UserController::class, 'UpdatePassword'])->name('updatepassword');
 Route::POST('contact_us', [\App\Http\Controllers\Api\ContactUsController::class, 'Submit'])->name('contactus');
+Route::POST('webhooks/apple-notifications', [\App\Http\Controllers\Api\AppleWebhookController::class, 'handle'])->name('webhooks.apple-notifications');
 
 Route::get('test-fcm-notification', function () {
     try {
