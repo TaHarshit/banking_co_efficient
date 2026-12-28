@@ -95,8 +95,7 @@ Route::group(['middleware' => ['auth', 'admin.auth']], function () {
         Route::GET('/questions/delete/{id}', 'DeleteQuestion')->name('deletequestion');
         Route::POST('/questions/change-status', 'ChangeStatus')->name('changequestionstatus');
         Route::GET('/questions/export/{section_id}', 'ExportQuestions')->name('exportquestions');
-        Route::POST('/questions/import', 'ImportQuestions')->name('importquestions');
-        Route::GET('/questions/import', 'ImportQuestions')->name('importquestions');
+        Route::match(['get', 'post'], '/questions/import', 'ImportQuestions')->name('importquestions');
         Route::GET('/questions/download-example', 'DownloadExample')->name('downloadexample');
         Route::GET('/questions/delete-all/{section_id}', 'DeleteAllQuestions')->name('deleteallquestions');
     });
