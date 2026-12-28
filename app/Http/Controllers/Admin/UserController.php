@@ -141,6 +141,7 @@ class UserController extends Controller
 
     public function logout(Request $request)
     {
+        session()->forget(['mfa_verified_admin', 'mfa_pending_secret_admin']);
         auth()->guard('web')->logout();
 
         return redirect()->route('login');
@@ -224,7 +225,6 @@ class UserController extends Controller
             'username' => 'nullable|max:100|unique:users,username'.($request->id ? ",$request->id,id" : ''),
             'phone_no' => 'nullable|max:20',
             'email' => 'required|email|max:255|unique:users,email'.($request->id ? ",$request->id,id" : ',NULL,id'),
-            'password' => $request->id > 0 ? 'nullable|max:255' : 'nullable', // Password will be auto-generated for new users
             'user_type' => 'nullable|in:1,2',
             'job_title' => 'nullable|max:255',
             'institution' => 'nullable|max:255',
@@ -234,10 +234,8 @@ class UserController extends Controller
             'status' => 'required|in:0,1',
         ]);
 
-        $password = $request->password;
-        if ($request->id <= 0 && empty($password)) {
-            $password = \Illuminate\Support\Str::random(10);
-        }
+        // Administrators must never set user passwords directly; new users receive a random temporary password + reset link.
+        $password = ($request->id <= 0) ? \Illuminate\Support\Str::random(24) : null;
 
         return $this->UserCls->StoreUser(
             $request->name,
@@ -255,6 +253,28 @@ class UserController extends Controller
             $request->business_id,
             $request->input('user_type', 2)
         );
+    }
+
+    public function SendResetLink($id)
+    {
+        $user = \App\Models\User::findOrFail($id);
+        $token = \Illuminate\Support\Facades\Password::createToken($user);
+        $resetLink = route('password.reset', ['token' => $token]);
+
+        try {
+            \Illuminate\Support\Facades\Mail::to($user->email)->send(
+                new \App\Mail\UserForgotPasswordMail($user, $token, $resetLink)
+            );
+            logAdminActivity('User', 'SendResetLink', $user->id, "Sent password reset link to {$user->email}");
+            \Illuminate\Support\Facades\Session::flash('message', __('messages.password_reset_link_sent') ?? 'Password reset link sent to the user.');
+            \Illuminate\Support\Facades\Session::flash('icon', 'success');
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Failed to send user reset link: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Session::flash('message', __('messages.something_went_wrong') ?? 'Failed to send password reset link.');
+            \Illuminate\Support\Facades\Session::flash('icon', 'error');
+        }
+
+        return redirect()->route('updateuser', ['id' => $user->id]);
     }
 
     public function BulkAction(Request $request)

@@ -41,11 +41,20 @@ Route::controller(BusinessAuthController::class)->group(function () {
     Route::POST('/forgot-password', 'SendResetLink')->name('business.password.email');
     Route::GET('/setup-password/{token}', 'ShowPasswordSetupForm')->name('business.password.setup');
     Route::POST('/setup-password', 'SetupPassword')->name('business.password.setup.submit');
+    Route::GET('/manager/setup-password/{token}', 'ShowManagerPasswordSetupForm')->name('business.manager.password.setup');
+    Route::POST('/manager/setup-password', 'SetupManagerPassword')->name('business.manager.password.setup.submit');
     Route::GET('/leave-impersonate', 'LeaveImpersonate')->name('business.leave_impersonate');
 });
 
 // Protected routes (authentication required)
 Route::middleware(['business.auth'])->group(function () {
+    Route::controller(\App\Http\Controllers\MfaController::class)->group(function () {
+        Route::GET('/mfa/setup', 'showSetup')->name('business.mfa.setup');
+        Route::POST('/mfa/setup', 'confirmSetup')->name('business.mfa.setup.confirm');
+        Route::GET('/mfa/verify', 'showVerify')->name('business.mfa.verify');
+        Route::POST('/mfa/verify', 'verify')->name('business.mfa.verify.submit');
+        Route::POST('/mfa/email-otp', 'sendEmailOtp')->name('business.mfa.email_otp');
+    });
     Route::controller(BusinessAuthController::class)->group(function () {
         Route::GET('/logout', 'Logout')->name('business.logout');
     });
@@ -73,6 +82,7 @@ Route::middleware(['business.auth'])->group(function () {
             Route::GET('/managers', 'Index')->name('business.managers');
             Route::POST('/managers/store', 'Store')->name('business.managers.store');
             Route::POST('/managers/update/{id}', 'Update')->name('business.managers.update');
+            Route::POST('/managers/send-reset-link/{id}', 'SendResetLink')->name('business.managers.send_reset_link');
             Route::POST('/managers/status', 'ChangeStatus')->name('business.managers.status');
             Route::GET('/managers/delete/{id}', 'Delete')->name('business.managers.delete');
         });

@@ -200,33 +200,18 @@
                                 </div>
 
                                 @if (isset($data))
-                                    <div class="col-md-6">
-                                        <label for="password" class="form-label">{{ __('messages.password') }}</label>
-                                        <div class="input-group">
-                                            <input type="password" name="password" class="form-control @error('password') is-invalid @enderror" id="password">
-                                            <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('password', 'passwordToggleIcon')">
-                                                <i class="bi bi-eye-slash" id="passwordToggleIcon"></i>
+                                    <div class="col-12 mt-3">
+                                        <div class="alert alert-light border d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0">
+                                            <div>
+                                                <i class="bi bi-shield-lock me-2 text-primary"></i>
+                                                {{ __('messages.admin_cannot_set_password_notice') ?? 'For security, administrators cannot view or set user passwords. Send a password reset link instead.' }}
+                                            </div>
+                                            <button type="submit" form="sendResetLinkForm" class="btn btn-outline-primary btn-sm">
+                                                <i class="bi bi-envelope me-1"></i> {{ __('messages.send_password_reset_link') ?? 'Send Password Reset Link' }}
                                             </button>
                                         </div>
-                                        <small class="text-muted">{{ __('messages.leave_blank_keep_password') }}</small>
-                                        @error('password')
-                                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                                        @enderror
                                     </div>
                                 @else
-                                    <div class="col-md-6">
-                                        <label for="password" class="form-label">{{ __('messages.password') }}</label>
-                                        <div class="input-group">
-                                            <input type="password" name="password" class="form-control @error('password') is-invalid @enderror" id="password">
-                                            <button class="btn btn-outline-secondary" type="button" onclick="togglePasswordVisibility('password', 'passwordToggleIcon')">
-                                                <i class="bi bi-eye-slash" id="passwordToggleIcon"></i>
-                                            </button>
-                                        </div>
-                                        <small class="text-muted">{{ __('messages.leave_blank_auto_generate') }}</small>
-                                        @error('password')
-                                            <div class="invalid-feedback d-block">{{ $message }}</div>
-                                        @enderror
-                                    </div>
                                     <div class="col-12 mt-3">
                                         <div class="alert alert-info border-info d-flex align-items-center mb-0">
                                             <i class="bi bi-info-circle me-2 fs-5"></i>
@@ -245,6 +230,11 @@
                                     <a href="{{ route('manageusers') }}" class="btn btn-light ms-2">{{ __('messages.cancel') }}</a>
                                 </div>
                             </form>
+                            @if (isset($data))
+                                <form id="sendResetLinkForm" action="{{ route('admin.users.send_reset_link', ['id' => $data->id]) }}" method="POST" class="d-none">
+                                    @csrf
+                                </form>
+                            @endif
                         </div>
                     </div>
                 </div>

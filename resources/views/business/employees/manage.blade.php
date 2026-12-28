@@ -85,7 +85,6 @@
                                                     <th>{{ __('messages.name') }}</th>
                                                     <th>{{ __('messages.email') }}</th>
                                                     <th>{{ __('messages.department') }}</th>
-                                                    <th>{{ __('messages.phone_number') }}</th>
                                                     <th>{{ __('messages.action') }}</th>
                                                 </tr>
                                             </thead>
@@ -103,7 +102,6 @@
                                                                 <span class="text-muted">-</span>
                                                             @endif
                                                         </td>
-                                                        <td>{{ $emp->phone ?? '-' }}</td>
                                                         <td>
                                                             <a href="{{ route('business.employees.edit', $emp->id) }}"
                                                                 style="font-size: 20px; color:#00ACEF !important"

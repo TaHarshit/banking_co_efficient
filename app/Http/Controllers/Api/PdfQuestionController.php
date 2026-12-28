@@ -89,9 +89,8 @@ class PdfQuestionController extends Controller
             $pythonServiceUrl = config('services.pdf_service.url');
             $timeoutSeconds   = (int) config('services.pdf_service.timeout', 90);
 
-            // Log the request
+            // Log the request without user content
             Log::info('PDF Question API called', [
-                'question' => $question,
                 'chat_session_id' => $sessionId
             ]);
 
@@ -168,7 +167,6 @@ class PdfQuestionController extends Controller
                 // Python service returned an error
                 Log::error('PDF Service Error', [
                     'status' => $response->status(),
-                    'body' => $response->body()
                 ]);
 
                 $apiResponse = General::setResponse('OTHER_ERROR', 'Failed to get answer from PDF service');

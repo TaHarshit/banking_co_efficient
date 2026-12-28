@@ -37,6 +37,18 @@ class AdminAuth
             }
         }
 
+        // Enforce mandatory TOTP MFA for Super Admin accounts
+        if (! $request->routeIs('admin.mfa.*') && ! $request->routeIs('logout')) {
+            $user = auth()->user();
+            if (! session('mfa_verified_admin')) {
+                if (! $user->mfa_secret || ! $user->mfa_enabled_at) {
+                    return redirect()->route('admin.mfa.setup');
+                }
+
+                return redirect()->route('admin.mfa.verify');
+            }
+        }
+
         return $next($request);
     }
 }

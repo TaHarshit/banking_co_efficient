@@ -45,6 +45,14 @@ Route::get('/locale/{locale}', function ($locale) {
 
 Route::group(['middleware' => ['auth', 'admin.auth']], function () {
 
+    Route::controller(\App\Http\Controllers\MfaController::class)->group(function () {
+        Route::GET('/mfa/setup', 'showSetup')->name('admin.mfa.setup');
+        Route::POST('/mfa/setup', 'confirmSetup')->name('admin.mfa.setup.confirm');
+        Route::GET('/mfa/verify', 'showVerify')->name('admin.mfa.verify');
+        Route::POST('/mfa/verify', 'verify')->name('admin.mfa.verify.submit');
+        Route::POST('/mfa/email-otp', 'sendEmailOtp')->name('admin.mfa.email_otp');
+    });
+
     Route::controller(UserController::class)->group(function () {
         Route::GET('/dashboard/index', 'Dashboard')->name('dashboard');
         Route::GET('/user/logout', 'Logout')->name('logout');
@@ -58,6 +66,7 @@ Route::group(['middleware' => ['auth', 'admin.auth']], function () {
         Route::GET('/user/delete/{id}', 'DeleteUser')->name('deleteuser');
         Route::POST('/user/bulk-action', 'BulkAction')->name('user.bulkaction');
         Route::POST('/user/store', 'StoreUser')->name('storeuser');
+        Route::POST('/user/send-reset-link/{id}', 'SendResetLink')->name('admin.users.send_reset_link');
         Route::POST('user/change-status', 'ChangeStatus')->name('changeuserstatus');
     });
 

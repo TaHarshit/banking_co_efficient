@@ -34,7 +34,6 @@
             $('#edit_phone').val(manager.phone || '');
             $('#edit_department').val(manager.department || '');
             $('#edit_status').val(manager.status);
-            $('#edit_password').val('');
             $('#editManagerModal').modal('show');
         }
 
@@ -154,6 +153,14 @@
                                             </td>
                                             <td class="text-center">
                                                 <div class="d-inline-flex align-items-center gap-2">
+                                                    <form method="POST" action="{{ route('business.managers.send_reset_link', ['id' => $val->id]) }}" class="d-inline">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-link p-0 border-0"
+                                                            style="font-size: 18px; color: #0d6efd !important;"
+                                                            title="{{ __('messages.send_password_reset_link') ?? 'Send Password Reset Link' }}">
+                                                            <i class="bi bi-envelope-arrow-up-fill"></i>
+                                                        </button>
+                                                    </form>
                                                     <a href="javascript:void(0);"
                                                         onclick="openEditModal({{ json_encode($val) }})"
                                                         style="font-size: 18px; color: #00ACEF !important;"
@@ -210,9 +217,9 @@
                             <input type="email" name="email" class="form-control" required placeholder="manager@bank.com">
                             <small class="text-muted">{{ __('messages.manager_login_email_hint') ?? 'This email will be used to log in at the Business portal.' }}</small>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label required">{{ __('messages.password') ?? 'Password' }} <span class="text-danger">*</span></label>
-                            <input type="password" name="password" class="form-control" required minlength="6" placeholder="{{ __('messages.password_min_chars') ?? 'Minimum 6 characters' }}">
+                        <div class="alert alert-info py-2 small">
+                            <i class="bi bi-envelope-check me-1"></i>
+                            {{ __('messages.manager_invitation_notice') ?? 'An invitation link will be emailed to the manager so they can set their own password (minimum 12 characters).' }}
                         </div>
                         <div class="mb-3">
                             <label class="form-label">{{ __('messages.department') }}</label>
@@ -257,9 +264,9 @@
                             <label class="form-label required">{{ __('messages.email') }} <span class="text-danger">*</span></label>
                             <input type="email" name="email" id="edit_email" class="form-control" required>
                         </div>
-                        <div class="mb-3">
-                            <label class="form-label">{{ __('messages.new_password') ?? 'New Password' }}</label>
-                            <input type="password" name="password" id="edit_password" class="form-control" minlength="6" placeholder="{{ __('messages.leave_blank_keep_current') ?? 'Leave blank to keep current password' }}">
+                        <div class="alert alert-light border py-2 small">
+                            <i class="bi bi-shield-lock me-1 text-primary"></i>
+                            {{ __('messages.manager_reset_link_notice') ?? 'Passwords cannot be set by administrators. Use the Send Reset Link button in the table to email a reset link (min. 12 characters).' }}
                         </div>
                         <div class="mb-3">
                             <label class="form-label">{{ __('messages.department') }}</label>

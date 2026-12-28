@@ -135,7 +135,6 @@ class GeneratePlanJob implements ShouldQueue
                 $payload['lang'] = $this->locale;
                 Log::info('[GeneratePlanJob] Sending payload to Python AI', [
                     'case_id' => $this->caseId,
-                    'user_question' => $userQuestion,
                     'endpoint' => $endpoint,
                 ]);
 
@@ -160,7 +159,6 @@ class GeneratePlanJob implements ShouldQueue
 
                 Log::info('[GeneratePlanJob] Received response from Python AI', [
                     'case_id' => $this->caseId,
-                    'user_question_answer' => $planData['user_question_answer'] ?? 'MISSING',
                 ]);
 
                 if (empty($planData) || isset($planData['error'])) {
@@ -182,9 +180,8 @@ class GeneratePlanJob implements ShouldQueue
                     continue;
                 }
 
-                Log::info('[GeneratePlanJob] Received response from Python AI', [
+                Log::info('[GeneratePlanJob] Received response from Python AI (validated)', [
                     'case_id' => $this->caseId,
-                    'user_question_answer' => $userQuestion ?? 'MISSING',
                 ]);
 
                 // Resolve question from all possible sources

@@ -57,6 +57,7 @@ class Business extends Authenticatable
         'password',
         'password_setup_token',
         'password_setup_token_expires_at',
+        'mfa_secret',
     ];
 
     /**
@@ -68,6 +69,8 @@ class Business extends Authenticatable
     {
         return [
             'password_setup_token_expires_at' => 'datetime',
+            'mfa_secret' => 'encrypted',
+            'mfa_enabled_at' => 'datetime',
             'subscription_start_date' => 'datetime',
             'subscription_end_date' => 'datetime',
             'user_quota' => 'integer',

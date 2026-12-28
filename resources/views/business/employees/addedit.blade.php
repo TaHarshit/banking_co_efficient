@@ -61,16 +61,6 @@
                                 @endif
                             </div>
 
-                            <div class="col-md-6 position-relative">
-                                <label for="phone" class="form-label fw-bold">{{ __('messages.phone_number') }}</label>
-                                <input type="text" name="phone"
-                                    class="form-control {{ $errors->has('phone') ? 'is-invalid' : '' }}" id="phone"
-                                    value="{{ isset($data) ? $data->phone : old('phone') }}" placeholder="e.g. +1 234 567 8900">
-                                @if ($errors->has('phone'))
-                                    <div class="invalid-feedback">{{ $errors->first('phone') }}</div>
-                                @endif
-                            </div>
-
                             <div class="col-12 mt-4">
                                 <button type="submit" class="btn btn-primary">
                                     {{ isset($data) ? __('messages.save') : __('messages.add') }}

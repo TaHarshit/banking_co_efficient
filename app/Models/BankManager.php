@@ -30,6 +30,8 @@ class BankManager extends Authenticatable
         'phone',
         'department',
         'status',
+        'password_setup_token',
+        'password_setup_expires_at',
     ];
 
     /**
@@ -40,6 +42,8 @@ class BankManager extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'password_setup_token',
+        'mfa_secret',
     ];
 
     /**
@@ -51,6 +55,9 @@ class BankManager extends Authenticatable
     {
         return [
             'status' => 'integer',
+            'password_setup_expires_at' => 'datetime',
+            'mfa_secret' => 'encrypted',
+            'mfa_enabled_at' => 'datetime',
         ];
     }
 
@@ -68,5 +75,28 @@ class BankManager extends Authenticatable
     public function isActive(): bool
     {
         return (int) $this->status === 1;
+    }
+
+    /**
+     * Generate a one-time password setup/reset token valid for 72 hours.
+     */
+    public function generatePasswordSetupToken(): string
+    {
+        $token = \Illuminate\Support\Str::random(64);
+        $this->password_setup_token = hash('sha256', $token);
+        $this->password_setup_expires_at = now()->addHours(72);
+        $this->save();
+
+        return $token;
+    }
+
+    /**
+     * Clear the password setup token after use.
+     */
+    public function clearPasswordSetupToken(): void
+    {
+        $this->password_setup_token = null;
+        $this->password_setup_expires_at = null;
+        $this->save();
     }
 }

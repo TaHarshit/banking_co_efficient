@@ -52,7 +52,6 @@ class EmployeeController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
             'department' => 'nullable|string|max:255',
-            'phone' => 'nullable|string|max:50',
         ]);
 
         $business = Auth::guard('business')->user();
@@ -83,7 +82,6 @@ class EmployeeController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'department' => $request->department,
-            'phone' => $request->phone,
         ]);
 
         logBusinessActivity('Employees', 'Add', $employee->id ?? null, "Added new employee: {$request->name} ({$request->email})", $request->except(['_token']), $business->id);
@@ -122,7 +120,6 @@ class EmployeeController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255',
             'department' => 'nullable|string|max:255',
-            'phone' => 'nullable|string|max:50',
         ]);
 
         $business = Auth::guard('business')->user();
@@ -150,7 +147,6 @@ class EmployeeController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'department' => $request->department,
-            'phone' => $request->phone,
         ]);
 
         logBusinessActivity('Employees', 'Update', $id, "Updated employee: {$request->name} ({$request->email})", $request->except(['_token']), $business->id);
@@ -230,7 +226,6 @@ class EmployeeController extends Controller
             $nameIndex = array_search('name', array_map('strtolower', $header));
             $emailIndex = array_search('email', array_map('strtolower', $header));
             $departmentIndex = array_search('department', array_map('strtolower', $header));
-            $phoneIndex = array_search('phone', array_map('strtolower', $header));
 
             if ($nameIndex === false || $emailIndex === false) {
                 Session::flash('message', 'File must have "name" and "email" columns');
@@ -247,7 +242,6 @@ class EmployeeController extends Controller
                     'name' => $row[$nameIndex] ?? '',
                     'email' => $row[$emailIndex] ?? '',
                     'department' => $departmentIndex !== false ? ($row[$departmentIndex] ?? '') : '',
-                    'phone' => $phoneIndex !== false ? ($row[$phoneIndex] ?? '') : '',
                 ];
             }
 

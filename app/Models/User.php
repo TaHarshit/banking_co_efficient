@@ -47,6 +47,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'mfa_secret',
         'created_at',
         'updated_at',
         'deleted_at',
@@ -63,6 +64,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'free_analyses_used' => 'integer',
             'paid_analyses_credits' => 'integer',
+            'mfa_secret' => 'encrypted',
+            'mfa_enabled_at' => 'datetime',
             // 'password' => 'hashed',
         ];
     }

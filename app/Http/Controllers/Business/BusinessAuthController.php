@@ -39,7 +39,7 @@ class BusinessAuthController extends Controller
     {
         $request->validate([
             'token' => 'required',
-            'password' => 'required|min:6|confirmed',
+            'password' => 'required|min:12|confirmed',
         ]);
 
         $result = $this->BusinessCls->SetupPassword($request->token, $request->password);
@@ -53,6 +53,48 @@ class BusinessAuthController extends Controller
             Session::flash('icon', 'error');
             return back();
         }
+    }
+
+    public function ShowManagerPasswordSetupForm($token)
+    {
+        $hashedToken = hash('sha256', $token);
+        $manager = \App\Models\BankManager::where('password_setup_token', $hashedToken)
+            ->where('password_setup_expires_at', '>', now())
+            ->first();
+
+        if (!$manager) {
+            Session::flash('message', 'Invalid or expired password setup link');
+            Session::flash('icon', 'error');
+            return redirect()->route('business.login');
+        }
+
+        return view('business.manager-setup-password', ['token' => $token, 'manager' => $manager]);
+    }
+
+    public function SetupManagerPassword(Request $request)
+    {
+        $request->validate([
+            'token' => 'required',
+            'password' => 'required|string|min:12|confirmed',
+        ]);
+
+        $hashedToken = hash('sha256', $request->token);
+        $manager = \App\Models\BankManager::where('password_setup_token', $hashedToken)
+            ->where('password_setup_expires_at', '>', now())
+            ->first();
+
+        if (!$manager) {
+            Session::flash('message', 'Invalid or expired password setup link');
+            Session::flash('icon', 'error');
+            return redirect()->route('business.login');
+        }
+
+        $manager->password = \Illuminate\Support\Facades\Hash::make($request->password);
+        $manager->clearPasswordSetupToken();
+
+        Session::flash('message', 'Password set up successfully! You can now login.');
+        Session::flash('icon', 'success');
+        return redirect()->route('business.login');
     }
 
     public function ShowLoginForm()
@@ -116,7 +158,7 @@ class BusinessAuthController extends Controller
 
     public function Logout()
     {
-        session()->forget(['business_role', 'manager_id', 'manager_name', 'manager_email', 'manager_department']);
+        session()->forget(['business_role', 'manager_id', 'manager_name', 'manager_email', 'manager_department', 'mfa_verified_business', 'mfa_pending_secret_business']);
 
         if (Session::has('admin_impersonate_id')) {
             $adminId = Session::pull('admin_impersonate_id');

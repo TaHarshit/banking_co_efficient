@@ -86,7 +86,7 @@
                         <h5 class="card-title">{{ __('messages.exam_details') ?? 'Exam Details' }}</h5>
                         <table class="table">
                             <tr>
-                                <th>{{ __('messages.user') ?? 'Candidate' }}</th>
+                                <th>{{ __('messages.user') ?? 'Participant' }}</th>
                                 <td>{{ optional($exam->user)->name ?? 'N/A' }} {{ optional($exam->user)->surname ?? '' }}</td>
                             </tr>
                             <tr>

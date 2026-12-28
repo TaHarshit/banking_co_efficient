@@ -149,7 +149,7 @@ def process_question(query: str, history: list = None, target_lang: str | None =
     if history is None:
         history = []
     try:
-        print(f"[INFO] Processing question: {query[:50]}...")
+        print("[INFO] Processing question...")
 
         # Language Detection & Translation
         translation_info = detect_and_translate(query)

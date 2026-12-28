@@ -65,9 +65,9 @@
                         <h5 class="card-title">{{ __('messages.filter_results') ?? 'Filter Results' }}</h5>
                         <form method="GET" action="{{ route('business.skill-assessment.exam-results') }}" class="row g-3">
                             <div class="col-md-3">
-                                <label class="form-label">{{ __('messages.user') ?? 'Candidate' }}</label>
+                                <label class="form-label">{{ __('messages.user') ?? 'Participant' }}</label>
                                 <input type="text" name="search" class="form-control"
-                                    placeholder="{{ __('messages.search_candidate') ?? 'Search candidate...' }}"
+                                    placeholder="{{ __('messages.search_candidate') ?? 'Search participant...' }}"
                                     value="{{ request('search') }}">
                             </div>
                             <div class="col-md-3">

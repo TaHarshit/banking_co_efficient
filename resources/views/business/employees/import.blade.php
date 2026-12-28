@@ -28,7 +28,7 @@
                                 <li>{{ __('messages.file_must_be') }} <strong>.xlsx, .xls, or .csv</strong></li>
                                 <li>{{ __('messages.first_row_headers') }}</li>
                                 <li>{{ __('messages.required_columns') }} <strong>name</strong>, <strong>email</strong></li>
-                                <li>{{ __('messages.optional_columns') }} <strong>department</strong>, <strong>phone</strong></li>
+                                <li>{{ __('messages.optional_columns') }} <strong>department</strong></li>
                                 <li>{{ __('messages.duplicate_emails_skipped') }}</li>
                             </ul>
                         </div>
@@ -43,7 +43,6 @@
                                                 <th>name</th>
                                                 <th>email</th>
                                                 <th>department</th>
-                                                <th>phone</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -51,13 +50,11 @@
                                                 <td>John Doe</td>
                                                 <td>john@example.com</td>
                                                 <td>Sales</td>
-                                                <td>1234567890</td>
                                             </tr>
                                             <tr>
                                                 <td>Jane Smith</td>
                                                 <td>jane@example.com</td>
                                                 <td>HR</td>
-                                                <td>0987654321</td>
                                             </tr>
                                         </tbody>
                                     </table>
@@ -78,7 +75,7 @@
                                 @if ($errors->has('file'))
                                     <div class="invalid-feedback">{{ $errors->first('file') }}</div>
                                 @endif
-                                <small class="text-muted">{{ __('messages.max_file_size') }}</small>
+                                <small class="text-muted">{{ __('messages.max_file_size_excel') }}</small>
                             </div>
 
                             <div class="col-12 mt-4">
