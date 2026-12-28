@@ -206,9 +206,16 @@
                                                 <i class="bi bi-shield-lock me-2 text-primary"></i>
                                                 {{ __('messages.admin_cannot_set_password_notice') ?? 'For security, administrators cannot view or set user passwords. Send a password reset link instead.' }}
                                             </div>
-                                            <button type="submit" form="sendResetLinkForm" class="btn btn-outline-primary btn-sm">
-                                                <i class="bi bi-envelope me-1"></i> {{ __('messages.send_password_reset_link') ?? 'Send Password Reset Link' }}
-                                            </button>
+                                            <div class="d-flex flex-wrap gap-2">
+                                                <button type="submit" form="sendResetLinkForm" class="btn btn-outline-primary btn-sm">
+                                                    <i class="bi bi-envelope me-1"></i> {{ __('messages.send_password_reset_link') ?? 'Send Password Reset Link' }}
+                                                </button>
+                                                @if ($data->mfa_enabled_at)
+                                                    <button type="submit" form="resetMfaForm" class="btn btn-outline-danger btn-sm">
+                                                        <i class="bi bi-shield-x me-1"></i> {{ __('messages.reset_mfa_button') }}
+                                                    </button>
+                                                @endif
+                                            </div>
                                         </div>
                                     </div>
                                 @else
@@ -234,6 +241,11 @@
                                 <form id="sendResetLinkForm" action="{{ route('admin.users.send_reset_link', ['id' => $data->id]) }}" method="POST" class="d-none">
                                     @csrf
                                 </form>
+                                @if ($data->mfa_enabled_at)
+                                    <form id="resetMfaForm" action="{{ route('admin.users.reset_mfa', ['id' => $data->id]) }}" method="POST" class="d-none">
+                                        @csrf
+                                    </form>
+                                @endif
                             @endif
                         </div>
                     </div>

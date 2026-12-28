@@ -164,6 +164,18 @@ class MfaController extends Controller
             return back()->withErrors(['code' => __('messages.mfa_invalid_code') ?? 'Invalid authentication code. Please try again.']);
         }
 
+        if ($request->boolean('reset_mfa')) {
+            $actor->mfa_secret = null;
+            $actor->mfa_enabled_at = null;
+            $actor->save();
+
+            session()->forget(["mfa_verified_{$context}", "mfa_pending_secret_{$context}"]);
+
+            return redirect()
+                ->route($context === 'admin' ? 'admin.mfa.setup' : 'business.mfa.setup')
+                ->with('mfa_status', __('messages.mfa_reset_success_setup'));
+        }
+
         session(["mfa_verified_{$context}" => true]);
         $request->session()->regenerate();
 

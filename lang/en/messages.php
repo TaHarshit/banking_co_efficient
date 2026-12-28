@@ -867,4 +867,8 @@ return [
     'mfa_email_otp_sent' => 'A 6-digit backup code has been sent to your email address.',
     'mfa_email_otp_cooldown' => 'Please wait 60 seconds before requesting another email code.',
     'mfa_email_otp_send_failed' => 'Failed to send the backup email code. Please try again.',
+    'mfa_reset_checkbox' => 'Reset my authenticator app after verification (scan a new QR code)',
+    'mfa_reset_success_setup' => 'Your previous authenticator has been removed. Scan the new QR code to set up MFA.',
+    'reset_mfa_button' => 'Reset MFA',
+    'mfa_reset_admin_success' => 'MFA has been reset. The user will set up a new authenticator on their next login.',
 ];

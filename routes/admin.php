@@ -67,6 +67,7 @@ Route::group(['middleware' => ['auth', 'admin.auth']], function () {
         Route::POST('/user/bulk-action', 'BulkAction')->name('user.bulkaction');
         Route::POST('/user/store', 'StoreUser')->name('storeuser');
         Route::POST('/user/send-reset-link/{id}', 'SendResetLink')->name('admin.users.send_reset_link');
+        Route::POST('/user/reset-mfa/{id}', 'ResetMfa')->name('admin.users.reset_mfa');
         Route::POST('user/change-status', 'ChangeStatus')->name('changeuserstatus');
     });
 

@@ -214,4 +214,24 @@ class BankManagerController extends Controller
 
         return redirect()->route('business.managers');
     }
+
+    /**
+     * Reset TOTP MFA for a bank manager so they can re-enroll on next login
+     */
+    public function ResetMfa($id)
+    {
+        $businessId = $this->getBusinessId();
+        $manager = BankManager::where('business_id', $businessId)->findOrFail($id);
+
+        $manager->mfa_secret = null;
+        $manager->mfa_enabled_at = null;
+        $manager->save();
+
+        logBusinessActivity('Managers', 'ResetMFA', $manager->id, "Reset MFA for bank manager: {$manager->name} ({$manager->email})", null, $businessId);
+
+        Session::flash('message', __('messages.mfa_reset_admin_success'));
+        Session::flash('icon', 'success');
+
+        return redirect()->route('business.managers');
+    }
 }

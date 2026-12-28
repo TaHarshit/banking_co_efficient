@@ -83,6 +83,7 @@ Route::middleware(['business.auth'])->group(function () {
             Route::POST('/managers/store', 'Store')->name('business.managers.store');
             Route::POST('/managers/update/{id}', 'Update')->name('business.managers.update');
             Route::POST('/managers/send-reset-link/{id}', 'SendResetLink')->name('business.managers.send_reset_link');
+            Route::POST('/managers/reset-mfa/{id}', 'ResetMfa')->name('business.managers.reset_mfa');
             Route::POST('/managers/status', 'ChangeStatus')->name('business.managers.status');
             Route::GET('/managers/delete/{id}', 'Delete')->name('business.managers.delete');
         });

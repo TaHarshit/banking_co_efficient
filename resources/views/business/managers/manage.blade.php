@@ -161,6 +161,16 @@
                                                             <i class="bi bi-envelope-arrow-up-fill"></i>
                                                         </button>
                                                     </form>
+                                                    @if ($val->mfa_enabled_at)
+                                                        <form method="POST" action="{{ route('business.managers.reset_mfa', ['id' => $val->id]) }}" class="d-inline">
+                                                            @csrf
+                                                            <button type="submit" class="btn btn-link p-0 border-0"
+                                                                style="font-size: 18px; color: #f59e0b !important;"
+                                                                title="{{ __('messages.reset_mfa_button') }}">
+                                                                <i class="bi bi-shield-x"></i>
+                                                            </button>
+                                                        </form>
+                                                    @endif
                                                     <a href="javascript:void(0);"
                                                         onclick="openEditModal({{ json_encode($val) }})"
                                                         style="font-size: 18px; color: #00ACEF !important;"

@@ -52,6 +52,12 @@
                                         <code class="fs-6 user-select-all">{{ $secret }}</code>
                                     </div>
 
+                                    @if (session('mfa_status'))
+                                        <div class="alert alert-success py-2 small">
+                                            {{ session('mfa_status') }}
+                                        </div>
+                                    @endif
+
                                     @if ($errors->any())
                                         <div class="alert alert-danger py-2 small">
                                             {{ $errors->first() }}

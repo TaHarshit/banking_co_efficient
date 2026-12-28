@@ -899,4 +899,8 @@ return [
     'mfa_email_otp_sent' => 'Un code de secours à 6 chiffres a été envoyé à votre adresse e-mail.',
     'mfa_email_otp_cooldown' => 'Veuillez patienter 60 secondes avant de demander un autre code par e-mail.',
     'mfa_email_otp_send_failed' => 'Échec de l\'envoi du code de secours par e-mail. Veuillez réessayer.',
+    'mfa_reset_checkbox' => 'Réinitialiser mon application d\'authentification après vérification (scanner un nouveau QR code)',
+    'mfa_reset_success_setup' => 'Votre ancien authentificateur a été supprimé. Scannez le nouveau QR code pour configurer la MFA.',
+    'reset_mfa_button' => 'Réinitialiser la MFA',
+    'mfa_reset_admin_success' => 'La MFA a été réinitialisée. L\'utilisateur devra configurer un nouvel authentificateur à sa prochaine connexion.',
 ];

@@ -277,6 +277,20 @@ class UserController extends Controller
         return redirect()->route('updateuser', ['id' => $user->id]);
     }
 
+    public function ResetMfa($id)
+    {
+        $user = \App\Models\User::findOrFail($id);
+        $user->mfa_secret = null;
+        $user->mfa_enabled_at = null;
+        $user->save();
+
+        logAdminActivity('User', 'ResetMFA', $user->id, "Reset MFA for {$user->email}");
+        \Illuminate\Support\Facades\Session::flash('message', __('messages.mfa_reset_admin_success'));
+        \Illuminate\Support\Facades\Session::flash('icon', 'success');
+
+        return redirect()->route('updateuser', ['id' => $user->id]);
+    }
+
     public function BulkAction(Request $request)
     {
         $request->validate([

@@ -78,6 +78,14 @@
                                                 placeholder="000000" required autofocus>
                                         </div>
                                         <div class="col-12">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="reset_mfa" value="1" id="reset_mfa">
+                                                <label class="form-check-label small text-muted" for="reset_mfa">
+                                                    {{ __('messages.mfa_reset_checkbox') }}
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <div class="col-12">
                                             <button type="submit" class="btn btn-primary w-100">
                                                 <i class="bi bi-unlock me-1"></i> {{ __('messages.mfa_verify_button') }}
                                             </button>

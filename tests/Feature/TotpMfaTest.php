@@ -193,5 +193,67 @@ class TotpMfaTest extends TestCase
         $this->assertTrue(session('mfa_verified_admin'));
         $this->assertNull(session('mfa_email_otp_admin'));
     }
+
+    public function test_user_can_reset_mfa_via_email_otp_and_admin_can_reset_mfa(): void
+    {
+        Mail::fake();
+        $totp = new TotpService();
+        $secret = $totp->generateSecret();
+
+        $admin = User::factory()->create([
+            'user_type' => '1',
+            'status' => 'active',
+            'mfa_secret' => $secret,
+            'mfa_enabled_at' => now(),
+        ]);
+
+        // Self-service reset via Email OTP
+        $sentOtp = null;
+        $this->actingAs($admin)->post(route('admin.mfa.email_otp'));
+        Mail::assertSent(\App\Mail\DailyMail::class, function ($mail) use (&$sentOtp) {
+            $sentOtp = $mail->data['otp'] ?? null;
+
+            return ! empty($sentOtp);
+        });
+
+        $this->actingAs($admin)
+            ->post(route('admin.mfa.verify.submit'), [
+                'code' => $sentOtp,
+                'reset_mfa' => '1',
+            ])
+            ->assertRedirect(route('admin.mfa.setup'));
+
+        $admin->refresh();
+        $this->assertNull($admin->mfa_secret);
+        $this->assertNull($admin->mfa_enabled_at);
+
+        // Admin-initiated reset for a Bank Manager
+        $business = Business::create([
+            'name' => 'Reset MFA Bank',
+            'email' => 'resetmfa@example.com',
+            'password' => Hash::make('BankPass123456!'),
+            'business_code' => 'RSTMFA',
+            'status' => 1,
+        ]);
+
+        $manager = BankManager::create([
+            'business_id' => $business->id,
+            'name' => 'Manager Reset',
+            'email' => 'mgrreset@example.com',
+            'password' => Hash::make('ManagerPass123456!'),
+            'status' => 1,
+            'mfa_secret' => $secret,
+            'mfa_enabled_at' => now(),
+        ]);
+
+        $this->actingAs($business, 'business')
+            ->withSession(['mfa_verified_business' => true])
+            ->post(route('business.managers.reset_mfa', ['id' => $manager->id]))
+            ->assertRedirect(route('business.managers'));
+
+        $manager->refresh();
+        $this->assertNull($manager->mfa_secret);
+        $this->assertNull($manager->mfa_enabled_at);
+    }
 }
 
