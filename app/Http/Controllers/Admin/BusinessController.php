@@ -51,23 +51,35 @@ class BusinessController extends Controller
             'logo'                    => $request->hasFile('logo') ? 'image|mimes:jpg,jpeg,png|dimensions:width=200,height=200|max:2048' : '',
             'address'                 => 'nullable|max:1000',
             'plan_id'                 => 'nullable|exists:plans,id',
-            'subscription_start_date' => 'nullable|date',
-            'subscription_end_date'   => 'nullable|date|after_or_equal:subscription_start_date',
-            'user_quota'              => 'nullable|integer|min:0',
-            'payment_mode'            => 'nullable|string|max:50',
-            'payment_notes'           => 'nullable|string|max:2000',
+            'subscription_start_date'  => 'nullable|date',
+            'subscription_end_date'    => 'nullable|date|after_or_equal:subscription_start_date',
+            'user_quota'               => 'nullable|integer|min:0',
+            'analyses_quota'           => 'nullable|integer|min:0',
+            'questions_quota'          => 'nullable|integer|min:0',
+            'recharge_analyses_total'  => 'nullable|integer|min:0',
+            'recharge_questions_total' => 'nullable|integer|min:0',
+            'is_pilot'                 => 'nullable|boolean',
+            'reset_usage'              => 'nullable|boolean',
+            'payment_mode'             => 'nullable|string|max:50',
+            'payment_notes'            => 'nullable|string|max:2000',
         ], [
             'logo.dimensions' => 'The logo must be exactly 200x200 pixels.',
         ]);
 
         $logo = $request->file('logo');
         $subscriptionData = [
-            'plan_id'                 => $request->plan_id,
-            'subscription_start_date' => $request->subscription_start_date,
-            'subscription_end_date'   => $request->subscription_end_date,
-            'user_quota'              => $request->user_quota,
-            'payment_mode'            => $request->payment_mode ?? 'cash',
-            'payment_notes'           => $request->payment_notes,
+            'plan_id'                  => $request->plan_id,
+            'subscription_start_date'  => $request->subscription_start_date,
+            'subscription_end_date'    => $request->subscription_end_date,
+            'user_quota'               => $request->user_quota,
+            'analyses_quota'           => $request->analyses_quota,
+            'questions_quota'          => $request->questions_quota,
+            'recharge_analyses_total'  => $request->recharge_analyses_total,
+            'recharge_questions_total' => $request->recharge_questions_total,
+            'is_pilot'                 => $request->boolean('is_pilot'),
+            'reset_usage'              => $request->boolean('reset_usage'),
+            'payment_mode'             => $request->payment_mode ?? 'cash',
+            'payment_notes'            => $request->payment_notes,
         ];
 
         return $this->BusinessCls->StoreBusiness(

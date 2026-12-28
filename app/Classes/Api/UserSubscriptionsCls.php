@@ -135,6 +135,14 @@ class UserSubscriptionsCls
                 return General::setResponse('UNAUTHORIZED', 'User not authenticated.');
             }
 
+            if (! empty($user->business_id)) {
+                $resp = General::setResponse('VALIDATION_ERROR', 'Your subscription is managed by your organization.');
+                $resp['code'] = 403;
+                $resp['error_code'] = 'BUSINESS_MANAGED_SUBSCRIPTION';
+
+                return $resp;
+            }
+
             // 1. Direct Launch / Free Trial enrollment (no store receipt or StoreKit 2 transaction required)
             $hasAppleTransaction = ! empty($postData['transaction_id'])
                 || ! empty($postData['transactionId'])
@@ -711,8 +719,11 @@ class UserSubscriptionsCls
             $availablePlans = $this->PlansRep->GetPlans();
             $planData = $this->buildUserCurrentPlanData($user, true);
 
-            // Hide free/trial/launch plans from users who are no longer first-time users
-            if (! ($planData['is_first_time_user'] ?? true)) {
+            // Business users are managed by their organization; hide individual/free plans.
+            // Individual users who are no longer first-time cannot see free/trial/launch plans.
+            if ($planData['is_business_user'] ?? false) {
+                $availablePlans = collect([]);
+            } elseif (! ($planData['is_first_time_user'] ?? true)) {
                 $availablePlans = $availablePlans->reject(fn ($plan) => $plan->isFree())->values();
             }
 
@@ -744,10 +755,12 @@ class UserSubscriptionsCls
                     'user_name' => $user->name,
                     'user_email' => $user->email,
                     'is_subscribed' => false,
+                    'is_first_time_user' => false,
                     'subscription_type' => 'business',
                     'status' => 0,
                     'status_text' => 'Business Not Found',
                     'is_business_user' => true,
+                    'is_pilot' => false,
                     'business_id' => $user->business_id,
                 ]));
             }
@@ -763,6 +776,7 @@ class UserSubscriptionsCls
                 'user_name' => $user->name,
                 'user_email' => $user->email,
                 'is_subscribed' => $isActive,
+                'is_first_time_user' => false,
                 'subscription_type' => 'business',
                 'status' => $isActive ? 1 : 0,
                 'status_text' => $business->getSubscriptionStatusText(),
@@ -781,6 +795,7 @@ class UserSubscriptionsCls
                 'ios_product_id' => $planObj ? $planObj->ios_product_id : null,
                 'android_product_id' => $planObj ? $planObj->android_product_id : null,
                 'is_business_user' => true,
+                'is_pilot' => (bool) ($business->is_pilot ?? false),
                 'business_id' => $business->id,
                 'business_name' => $business->name,
                 'business_code' => $business->business_code,
@@ -1053,6 +1068,7 @@ class UserSubscriptionsCls
 
             // Business metadata (null for individual users)
             'is_business_user' => (bool) ($data['is_business_user'] ?? false),
+            'is_pilot' => (bool) ($data['is_pilot'] ?? false),
             'business_id' => $data['business_id'] ?? null,
             'business_name' => $data['business_name'] ?? null,
             'business_code' => $data['business_code'] ?? null,

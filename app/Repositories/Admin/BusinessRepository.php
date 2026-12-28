@@ -63,6 +63,45 @@ class BusinessRepository extends BaseRepository
         if (array_key_exists('user_quota', $subscriptionData)) {
             $data['user_quota'] = isset($subscriptionData['user_quota']) ? (int)$subscriptionData['user_quota'] : 0;
         }
+        if (array_key_exists('analyses_quota', $subscriptionData)) {
+            $data['analyses_quota'] = $subscriptionData['analyses_quota'] !== null && $subscriptionData['analyses_quota'] !== ''
+                ? (int)$subscriptionData['analyses_quota']
+                : null;
+        }
+        if (array_key_exists('questions_quota', $subscriptionData)) {
+            $data['questions_quota'] = $subscriptionData['questions_quota'] !== null && $subscriptionData['questions_quota'] !== ''
+                ? (int)$subscriptionData['questions_quota']
+                : null;
+        }
+        if (array_key_exists('recharge_analyses_total', $subscriptionData)) {
+            $data['recharge_analyses_total'] = isset($subscriptionData['recharge_analyses_total']) ? (int)$subscriptionData['recharge_analyses_total'] : 0;
+        }
+        if (array_key_exists('recharge_questions_total', $subscriptionData)) {
+            $data['recharge_questions_total'] = isset($subscriptionData['recharge_questions_total']) ? (int)$subscriptionData['recharge_questions_total'] : 0;
+        }
+        if (array_key_exists('is_pilot', $subscriptionData)) {
+            $data['is_pilot'] = (bool)$subscriptionData['is_pilot'];
+        }
+        if (!empty($data['plan_id']) && ($data['analyses_quota'] === null || $data['questions_quota'] === null)) {
+            $planObj = \App\Models\Plans::find($data['plan_id']);
+            if ($planObj) {
+                if (($data['analyses_quota'] ?? null) === null) {
+                    $data['analyses_quota'] = (int)($planObj->analyses_quota ?? 0);
+                }
+                if (($data['questions_quota'] ?? null) === null) {
+                    $data['questions_quota'] = (int)($planObj->questions_quota ?? 0);
+                }
+            }
+        }
+        $data['analyses_quota'] = (int)($data['analyses_quota'] ?? 0);
+        $data['questions_quota'] = (int)($data['questions_quota'] ?? 0);
+
+        if (!empty($subscriptionData['reset_usage']) && $id > 0) {
+            $data['analyses_used'] = 0;
+            $data['questions_used'] = 0;
+            $data['recharge_analyses_used'] = 0;
+            $data['recharge_questions_used'] = 0;
+        }
         if (array_key_exists('payment_mode', $subscriptionData)) {
             $data['payment_mode'] = !empty($subscriptionData['payment_mode']) ? $subscriptionData['payment_mode'] : 'cash';
         }
@@ -105,6 +144,8 @@ class BusinessRepository extends BaseRepository
                         'subscription_start_date' => $data['subscription_start_date'] ?? now(),
                         'subscription_end_date'   => $data['subscription_end_date'],
                         'user_quota'              => $data['user_quota'] ?? 0,
+                        'analyses_quota'          => $data['analyses_quota'] ?? 0,
+                        'questions_quota'         => $data['questions_quota'] ?? 0,
                         'status'                  => 1,
                         'notes'                   => $data['payment_notes'] ?? null,
                     ]);
@@ -127,6 +168,8 @@ class BusinessRepository extends BaseRepository
                         'subscription_start_date' => $data['subscription_start_date'] ?? now(),
                         'subscription_end_date'   => $data['subscription_end_date'],
                         'user_quota'              => $data['user_quota'] ?? 0,
+                        'analyses_quota'          => $data['analyses_quota'] ?? 0,
+                        'questions_quota'         => $data['questions_quota'] ?? 0,
                         'status'                  => 1,
                         'notes'                   => $data['payment_notes'] ?? null,
                     ]);

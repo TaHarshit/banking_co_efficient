@@ -36,11 +36,19 @@
         $('#plan_id').on('change', function() {
             var selected = $(this).find(':selected');
             var quota = selected.data('quota');
+            var analysesQuota = selected.data('analyses-quota');
+            var questionsQuota = selected.data('questions-quota');
             var validity = selected.data('validity');
             var validityType = selected.data('validity-type') || 'month';
 
             if (quota && (!$('#user_quota').val() || $('#user_quota').val() == '0')) {
                 $('#user_quota').val(quota);
+            }
+            if (analysesQuota !== undefined && analysesQuota !== '' && (!$('#analyses_quota').val() || $('#analyses_quota').val() == '0')) {
+                $('#analyses_quota').val(analysesQuota);
+            }
+            if (questionsQuota !== undefined && questionsQuota !== '' && (!$('#questions_quota').val() || $('#questions_quota').val() == '0')) {
+                $('#questions_quota').val(questionsQuota);
             }
 
             // If start date is set and end date is empty, compute end date
@@ -159,6 +167,8 @@
                                             @foreach($plans as $plan)
                                                 <option value="{{ $plan->id }}" 
                                                     data-quota="{{ $plan->user_quota }}"
+                                                    data-analyses-quota="{{ $plan->analyses_quota }}"
+                                                    data-questions-quota="{{ $plan->questions_quota }}"
                                                     data-validity="{{ $plan->validity }}"
                                                     data-validity-type="{{ $plan->validity_type }}"
                                                     {{ (isset($data) && $data->plan_id == $plan->id) || old('plan_id') == $plan->id ? 'selected' : '' }}>
@@ -179,6 +189,66 @@
                                     <small class="text-muted">{{ __('messages.quota_desc') }}</small>
                                     @if ($errors->has('user_quota'))
                                         <div class="invalid-feedback">{{ $errors->first('user_quota') }}</div>
+                                    @endif
+                                </div>
+
+                                <div class="col-md-6 position-relative">
+                                    <label for="analyses_quota" class="form-label">Pooled AI Analyses Quota</label>
+                                    <input type="number" name="analyses_quota" id="analyses_quota" min="0" class="form-control {{ $errors->has('analyses_quota') ? 'is-invalid' : '' }}"
+                                        value="{{ isset($data) ? ($data->analyses_quota ?? 0) : old('analyses_quota', 0) }}" placeholder="e.g. 500">
+                                    @if(isset($data))
+                                        <small class="text-muted">Used so far: {{ (int) ($data->analyses_used ?? 0) }}</small>
+                                    @else
+                                        <small class="text-muted">Shared across all users in this business (0 = unlimited if questions also 0).</small>
+                                    @endif
+                                    @if ($errors->has('analyses_quota'))
+                                        <div class="invalid-feedback">{{ $errors->first('analyses_quota') }}</div>
+                                    @endif
+                                </div>
+
+                                <div class="col-md-6 position-relative">
+                                    <label for="questions_quota" class="form-label">Pooled AI Questions Quota</label>
+                                    <input type="number" name="questions_quota" id="questions_quota" min="0" class="form-control {{ $errors->has('questions_quota') ? 'is-invalid' : '' }}"
+                                        value="{{ isset($data) ? ($data->questions_quota ?? 0) : old('questions_quota', 0) }}" placeholder="e.g. 2000">
+                                    @if(isset($data))
+                                        <small class="text-muted">Used so far: {{ (int) ($data->questions_used ?? 0) }}</small>
+                                    @else
+                                        <small class="text-muted">Shared AI Assistant questions across all business users.</small>
+                                    @endif
+                                    @if ($errors->has('questions_quota'))
+                                        <div class="invalid-feedback">{{ $errors->first('questions_quota') }}</div>
+                                    @endif
+                                </div>
+
+                                <div class="col-md-6 position-relative">
+                                    <label for="recharge_analyses_total" class="form-label">Extra Recharge Analyses</label>
+                                    <input type="number" name="recharge_analyses_total" id="recharge_analyses_total" min="0" class="form-control {{ $errors->has('recharge_analyses_total') ? 'is-invalid' : '' }}"
+                                        value="{{ isset($data) ? ($data->recharge_analyses_total ?? 0) : old('recharge_analyses_total', 0) }}">
+                                    @if ($errors->has('recharge_analyses_total'))
+                                        <div class="invalid-feedback">{{ $errors->first('recharge_analyses_total') }}</div>
+                                    @endif
+                                </div>
+
+                                <div class="col-md-6 position-relative">
+                                    <label for="recharge_questions_total" class="form-label">Extra Recharge Questions</label>
+                                    <input type="number" name="recharge_questions_total" id="recharge_questions_total" min="0" class="form-control {{ $errors->has('recharge_questions_total') ? 'is-invalid' : '' }}"
+                                        value="{{ isset($data) ? ($data->recharge_questions_total ?? 0) : old('recharge_questions_total', 0) }}">
+                                    @if ($errors->has('recharge_questions_total'))
+                                        <div class="invalid-feedback">{{ $errors->first('recharge_questions_total') }}</div>
+                                    @endif
+                                </div>
+
+                                <div class="col-md-6 position-relative d-flex align-items-center gap-4 pt-2">
+                                    <div class="form-check">
+                                        <input type="checkbox" class="form-check-input" id="is_pilot" name="is_pilot" value="1"
+                                            {{ (isset($data) && $data->is_pilot) || old('is_pilot') ? 'checked' : '' }}>
+                                        <label class="form-check-label" for="is_pilot">Pilot Organization</label>
+                                    </div>
+                                    @if(isset($data))
+                                        <div class="form-check">
+                                            <input type="checkbox" class="form-check-input" id="reset_usage" name="reset_usage" value="1">
+                                            <label class="form-check-label text-warning" for="reset_usage">Reset used counters (for renewal)</label>
+                                        </div>
                                     @endif
                                 </div>
 
