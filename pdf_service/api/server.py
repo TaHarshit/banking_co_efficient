@@ -2021,7 +2021,7 @@ def generate_plan(request: ActionPlanRequest, accept_language: str | None = Head
                 else:
                     output_lang = target_lang
 
-        case_data = request.case_data if isinstance(request.case_data, dict) else {}
+        case_data = {k: v for k, v in request.case_data.items() if k != "client_id"} if isinstance(request.case_data, dict) else {}
         analysis_data = request.analysis_data if isinstance(request.analysis_data, dict) else {}
         combined_input = json.dumps(case_data) + json.dumps(analysis_data)
 
@@ -2412,7 +2412,6 @@ This summary will be used by wealth managers, private bankers, and negotiation e
 {f'Special user focus: {request.focus}' if request.focus else 'Provide a balanced, comprehensive strategic review across all dimensions.'}
 
 [CLIENT IDENTIFIER]
-Client ID: {request.client_id or 'N/A'}
 Client Alias: {request.client_alias or 'Client'}
 Total Cases in History: {len(request.cases)}
 
@@ -2437,7 +2436,7 @@ Total Cases in History: {len(request.cases)}
 
         messages = [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"Please generate the executive summary and historical cases overview for client '{request.client_alias or request.client_id or 'Client'}' based on the {len(request.cases)} cases provided. CRITICAL: Keep 'executive_summary' and 'client_profile_and_evolution' very short and punchy (strictly 2-3 sentences max, under 60 words)."}
+            {"role": "user", "content": f"Please generate the executive summary and historical cases overview for client '{request.client_alias or 'Client'}' based on the {len(request.cases)} cases provided. CRITICAL: Keep 'executive_summary' and 'client_profile_and_evolution' very short and punchy (strictly 2-3 sentences max, under 60 words)."}
         ]
 
         raw_content = call_ai_with_retry(

@@ -101,7 +101,6 @@ class AnalyzeCaseJob implements ShouldQueue
         }
 
         $payload = [
-            'client_id'        => $clientCase->client_id,
             'client_alias'     => $clientCase->client_alias ?? 'Client',
             'context_overview' => $clientCase->context_overview ?? '',
             'case_details'     => $caseDetails,

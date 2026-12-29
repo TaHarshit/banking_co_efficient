@@ -203,11 +203,13 @@ class BankManagerController extends Controller
     {
         $businessId = $this->getBusinessId();
         $manager = BankManager::where('business_id', $businessId)->findOrFail($id);
-        $managerName = "{$manager->name} ({$manager->email})";
+        $managerEmail = $manager->email;
+        $managerFullName = $manager->name;
 
         $manager->delete();
 
-        logBusinessActivity('Managers', 'Delete', $id, "Deleted bank manager: {$managerName}", null, $businessId);
+        $anonLabel = \App\Services\ActivityLogAnonymizer::anonymize($managerEmail, $managerFullName, (int) $id, (int) $id);
+        logBusinessActivity('Managers', 'Delete', $id, "Deleted bank manager: {$anonLabel}", null, $businessId);
 
         Session::flash('message', __('messages.manager_deleted_successfully') ?? 'Bank Manager deleted successfully');
         Session::flash('icon', 'success');

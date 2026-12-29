@@ -126,7 +126,6 @@ class SummarizeCasesJob implements ShouldQueue
             $formattedCases[] = [
                 'id' => $c->id,
                 'case_reference' => $c->case_reference ?? ('Case #'.$c->id),
-                'client_id' => $c->client_id,
                 'client_alias' => $c->client_alias,
                 'date' => $c->created_at?->format('Y-m-d H:i:s'),
                 'context_overview' => $c->context_overview,
@@ -144,7 +143,6 @@ class SummarizeCasesJob implements ShouldQueue
         $endpoint = rtrim($pythonUrl, '/').'/summarize-client-cases';
 
         $payload = [
-            'client_id' => $resolvedClientId,
             'client_alias' => $resolvedClientAlias ?? 'Client',
             'user_profile' => $userProfile,
             'cases' => $formattedCases,

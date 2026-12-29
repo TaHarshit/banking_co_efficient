@@ -146,9 +146,17 @@ class UserRepository extends BaseRepository
         \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $id)->delete();
         $user->tokens()->delete();
 
+        $email = $user->email;
+        $isAdmin = ((string) $user->user_type === '1' || strtolower((string) $user->user_type) === 'admin');
         $delete = $this->model->where('id', $id)->delete();
         if ($delete) {
-            logAdminActivity('User', 'Delete', $id, "Deleted user: $name");
+            $anonLabel = \App\Services\ActivityLogAnonymizer::anonymize(
+                $email,
+                trim($name),
+                (int) $id,
+                $isAdmin ? (int) $id : null
+            );
+            logAdminActivity('User', 'Delete', $id, "Deleted user: {$anonLabel}");
         }
 
         return $delete;

@@ -34,3 +34,15 @@ Artisan::command('logs:purge-expired', function () {
 })->purpose('Delete application and API log files older than 30 days');
 
 Schedule::command('logs:purge-expired')->daily();
+
+Artisan::command('activity-logs:prune', function () {
+    $days = max(1, (int) env('ACTIVITY_LOG_RETENTION_DAYS', 30));
+    $cutoff = now()->subDays($days);
+
+    $adminDeleted = \App\Models\AdminActivityLog::where('created_at', '<', $cutoff)->delete();
+    $businessDeleted = \App\Models\BusinessActivityLog::where('created_at', '<', $cutoff)->delete();
+
+    $this->info("Pruned {$adminDeleted} admin and {$businessDeleted} business activity logs older than {$days} days.");
+})->purpose('Delete admin and business activity logs older than the 30-day retention period');
+
+Schedule::command('activity-logs:prune')->daily();

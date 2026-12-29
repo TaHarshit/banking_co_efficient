@@ -550,6 +550,13 @@ class UserCls
                 \Illuminate\Support\Facades\Storage::delete('public/profile_image/' . $user->profile_image);
             }
 
+            // Anonymize any activity log entries referencing this user before clearing PII
+            \App\Services\ActivityLogAnonymizer::anonymize(
+                $user->email,
+                trim(($user->name ?? '') . ' ' . ($user->surname ?? '')),
+                (int) $user->id
+            );
+
             // GDPR Option A: Purge user's personal related records
             \App\Models\ChatHistory::where('user_id', $user->id)->delete();
             \App\Models\ChatSession::where('user_id', $user->id)->delete();

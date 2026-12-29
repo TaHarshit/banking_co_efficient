@@ -278,8 +278,13 @@ if (!function_exists('logBusinessActivity')) {
                 return;
             }
 
-            $actorId = $business ? $business->id : null;
-            $actorName = $business ? $business->name : null;
+            if (session('business_role') === 'manager' && session('manager_id')) {
+                $actorId = (int) session('manager_id');
+                $actorName = session('manager_name') ?: ($business ? $business->name : 'Bank Manager');
+            } else {
+                $actorId = $business ? $business->id : null;
+                $actorName = $business ? $business->name : null;
+            }
 
             \App\Models\BusinessActivityLog::create([
                 'business_id' => $targetBusinessId,

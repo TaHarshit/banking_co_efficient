@@ -163,11 +163,13 @@ class EmployeeController extends Controller
     {
         $business = Auth::guard('business')->user();
         $employee = $this->EmployeeRep->GetEmployee($id, $business->id);
-        $empName = $employee ? $employee->name : "ID: $id";
+        $empEmail = $employee?->email;
+        $empName = $employee?->name;
         $result = $this->EmployeeRep->Delete($id, $business->id);
 
         if ($result) {
-            logBusinessActivity('Employees', 'Delete', $id, "Deleted employee: {$empName}", null, $business->id);
+            $anonLabel = \App\Services\ActivityLogAnonymizer::anonymize($empEmail, $empName, (int) $id);
+            logBusinessActivity('Employees', 'Delete', $id, "Deleted employee: {$anonLabel}", null, $business->id);
             Session::flash('message', 'Employee deleted successfully');
             Session::flash('icon', 'success');
         } else {

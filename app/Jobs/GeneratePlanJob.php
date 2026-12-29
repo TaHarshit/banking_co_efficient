@@ -67,11 +67,13 @@ class GeneratePlanJob implements ShouldQueue
         }
 
         $caseData = $this->caseData ?? [
-            'client_id' => $clientCase->client_id,
             'client_alias' => $clientCase->client_alias ?? 'Client',
             'context_overview' => $clientCase->context_overview ?? '',
             'case_details' => ! empty($clientCase->case_details) ? $clientCase->case_details : (object) [],
         ];
+        if (is_array($caseData)) {
+            unset($caseData['client_id']);
+        }
 
         $pythonUrl = config('services.pdf_service.base_url');
         $endpoint = rtrim($pythonUrl, '/').'/generate-plan';
@@ -117,7 +119,6 @@ class GeneratePlanJob implements ShouldQueue
         $userQuestion = $this->userQuestion ?? $clientCase->user_question ?? null;
 
         $payload = [
-            'client_id' => $clientCase->client_id,
             'case_data' => $caseData,
             'analysis_data' => $analysisData,
             'user_profile' => $userProfile,
