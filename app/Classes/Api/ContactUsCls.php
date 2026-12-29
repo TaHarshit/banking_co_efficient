@@ -72,7 +72,7 @@ class ContactUsCls
                 }
             }
 
-            // Create contact request scoped to business (or null for central support)
+            // Create contact request (all app inquiries go to NegoMaster / Super Admin only)
             $contact = ContactUs::create([
                 'name' => $postData['name'],
                 'email' => $postData['email'],
@@ -80,35 +80,20 @@ class ContactUsCls
                 'message' => $postData['message'],
                 'status' => 'pending',
                 'business_id' => $business ? $business->id : null,
+                'sender_type' => 'user',
             ]);
 
-            // Smart Email Routing (PPT Slide 4: Central support routing vs Bank-specific contact)
+            // Send notification ONLY to NegoMaster central support (never to the bank)
             try {
                 $centralSupportEmail = config('mail.support_address', 'support@negomaster.ch');
 
-                if ($business) {
-                    // Bank-specific routing
-                    $bankContactEmail = !empty($business->contact_email) ? $business->contact_email : $business->email;
-                    $recipientEmail = $bankContactEmail ?: $centralSupportEmail;
-
-                    $notificationData = array_merge($postData, [
-                        'business_name' => $business->name,
-                        'business_code' => $business->business_code,
-                        'routing_type' => 'bank_specific',
-                    ]);
-
-                    $mail = Mail::to($recipientEmail);
-                    if ($recipientEmail !== $centralSupportEmail) {
-                        $mail->bcc($centralSupportEmail);
-                    }
-                    $mail->send(new ContactUsNotification($notificationData));
-                } else {
-                    // Central support routing
-                    $notificationData = array_merge($postData, [
-                        'routing_type' => 'central_support',
-                    ]);
-                    Mail::to($centralSupportEmail)->send(new ContactUsNotification($notificationData));
-                }
+                $notificationData = array_merge($postData, [
+                    'business_name' => $business?->name,
+                    'business_code' => $business?->business_code,
+                    'routing_type' => 'central_support',
+                    'sender_type' => 'user',
+                ]);
+                Mail::to($centralSupportEmail)->send(new ContactUsNotification($notificationData));
             } catch (Exception $mailException) {
                 // Log the error but don't fail the request since the contact is already saved
                 \Illuminate\Support\Facades\Log::error('Failed to send contact us email: ' . $mailException->getMessage());

@@ -34,18 +34,26 @@
                             </h5>
 
                             <div class="row mb-3">
-                                <div class="col-md-4">
+                                <div class="col-md-3">
                                     <strong>{{ __('messages.name') }}:</strong> {{ $contact->name }}
                                 </div>
-                                <div class="col-md-4">
+                                <div class="col-md-3">
                                     <strong>{{ __('messages.email') }}:</strong> {{ $contact->email }}
                                 </div>
-                                <div class="col-md-4">
-                                    <strong>{{ __('messages.routing') ?? 'Routing' }}:</strong>
+                                <div class="col-md-3">
+                                    <strong>{{ __('messages.sender') }}:</strong>
+                                    @if ($contact->sender_type === 'bank_admin')
+                                        <span class="badge bg-info text-dark">{{ __('messages.sender_type_bank_admin') }}</span>
+                                    @else
+                                        <span class="badge bg-light text-dark border">{{ __('messages.sender_type_user') }}</span>
+                                    @endif
+                                </div>
+                                <div class="col-md-3">
+                                    <strong>{{ __('messages.organization') }}:</strong>
                                     @if ($contact->business)
                                         <span class="badge bg-primary">{{ $contact->business->name }} ({{ $contact->business->business_code }})</span>
                                     @else
-                                        <span class="badge bg-secondary">{{ __('messages.central_support') ?? 'Central Support' }}</span>
+                                        <span class="badge bg-secondary">{{ __('messages.individual_no_org') }}</span>
                                     @endif
                                 </div>
                             </div>

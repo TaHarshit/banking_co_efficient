@@ -62,7 +62,8 @@
                                                 <tr>
                                                     <th>#</th>
                                                     <th>{{ __('messages.name') }}</th>
-                                                    <th>{{ __('messages.routing') ?? 'Routing' }}</th>
+                                                    <th>{{ __('messages.sender') }}</th>
+                                                    <th>{{ __('messages.organization') }}</th>
                                                     <th>{{ __('messages.email') }}</th>
                                                     <th>{{ __('messages.subject') }}</th>
                                                     <th>{{ __('messages.message') }}</th>
@@ -80,13 +81,20 @@
                                                         <td>{{ $i }}</td>
                                                         <td>{{ $val->name }}</td>
                                                         <td>
+                                                            @if($val->sender_type === 'bank_admin')
+                                                                <span class="badge bg-info text-dark">{{ __('messages.sender_type_bank_admin') }}</span>
+                                                            @else
+                                                                <span class="badge bg-light text-dark border">{{ __('messages.sender_type_user') }}</span>
+                                                            @endif
+                                                        </td>
+                                                        <td>
                                                             @if($val->business)
                                                                 <span class="badge bg-primary" title="Bank ID: {{ $val->business_id }}">
                                                                     {{ $val->business->name }}
                                                                 </span>
                                                             @else
                                                                 <span class="badge bg-secondary">
-                                                                    {{ __('messages.central_support') ?? 'Central Support' }}
+                                                                    {{ __('messages.individual_no_org') }}
                                                                 </span>
                                                             @endif
                                                         </td>

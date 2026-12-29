@@ -20,7 +20,53 @@ class ContactUsController extends Controller
     public function Index()
     {
         $data = $this->ContactUsRep->GetContacts();
-        return view('business.contacts.manage', ['data' => $data, 'page_name' => 'Contact Us']);
+        return view('business.contacts.manage', ['data' => $data, 'page_name' => __('messages.contact_negomaster')]);
+    }
+
+    public function Send(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'subject' => 'required|string|max:255',
+            'message' => 'required|string|max:5000',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $business = \Illuminate\Support\Facades\Auth::guard('business')->user();
+        $contact = $this->ContactUsRep->CreateBankMessage(
+            (int) $business->id,
+            $business->name,
+            $business->email,
+            trim($request->subject),
+            trim($request->message)
+        );
+
+        try {
+            $centralSupportEmail = config('mail.support_address', 'support@negomaster.ch');
+            \Illuminate\Support\Facades\Mail::to($centralSupportEmail)->send(
+                new \App\Mail\ContactUsNotification([
+                    'name' => $business->name,
+                    'email' => $business->email,
+                    'subject' => $contact->subject,
+                    'message' => $contact->message,
+                    'business_name' => $business->name,
+                    'business_code' => $business->business_code,
+                    'routing_type' => 'central_support',
+                    'sender_type' => 'bank_admin',
+                ])
+            );
+        } catch (\Exception $e) {
+            \Illuminate\Support\Facades\Log::error('Failed to send bank contact email to NegoMaster: ' . $e->getMessage());
+        }
+
+        logBusinessActivity('Contact Us', 'Send', $contact->id, "Sent message to NegoMaster: {$contact->subject}", null, $business->id);
+
+        Session::flash('message', __('messages.contact_sent_to_negomaster'));
+        Session::flash('icon', 'success');
+
+        return redirect()->route('business.contacts');
     }
 
     public function ViewContact($id)

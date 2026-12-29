@@ -88,23 +88,9 @@
                                 </div>
                             </div>
                         @else
-                            <h5 class="card-title">{{ __('messages.send_reply') }}</h5>
-                            <form action="{{ route('business.contacts.reply', $data->id) }}" method="POST">
-                                @csrf
-                                <div class="row mb-3">
-                                    <label for="reply"
-                                        class="col-sm-3 col-form-label fw-bold">{{ __('messages.reply_message') }}</label>
-                                    <div class="col-sm-9">
-                                        <textarea class="form-control" name="reply" id="reply" rows="5" required></textarea>
-                                    </div>
-                                </div>
-                                <div class="row mb-3">
-                                    <div class="col-sm-9 offset-sm-3">
-                                        <button type="submit"
-                                            class="btn btn-primary">{{ __('messages.send_reply') }}</button>
-                                    </div>
-                                </div>
-                            </form>
+                            <div class="alert alert-light border text-muted mb-0">
+                                <i class="bi bi-clock me-1"></i> {{ __('messages.no_reply_yet') }}
+                            </div>
                         @endif
 
                         <div class="text-center mt-4">

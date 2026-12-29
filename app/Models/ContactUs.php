@@ -21,6 +21,7 @@ class ContactUs extends Model
         'replied_by',
         'status',
         'business_id',
+        'sender_type',
     ];
 
     protected $casts = [

@@ -13,16 +13,38 @@ class ContactUsRepository
     public function GetContacts()
     {
         $businessId = Auth::guard('business')->id();
-        return ContactUs::where('business_id', $businessId)->orderBy('created_at', 'desc')->get();
+        return ContactUs::where('business_id', $businessId)
+            ->where('sender_type', 'bank_admin')
+            ->orderBy('created_at', 'desc')
+            ->get();
     }
 
     /**
-     * Get a specific contact request.
+     * Get a specific contact request sent by this business.
      */
     public function GetContact($id)
     {
         $businessId = Auth::guard('business')->id();
-        return ContactUs::where('business_id', $businessId)->where('id', $id)->first();
+        return ContactUs::where('business_id', $businessId)
+            ->where('sender_type', 'bank_admin')
+            ->where('id', $id)
+            ->first();
+    }
+
+    /**
+     * Store a new message from the bank administrator to NegoMaster.
+     */
+    public function CreateBankMessage(int $businessId, string $name, string $email, string $subject, string $message): ContactUs
+    {
+        return ContactUs::create([
+            'business_id' => $businessId,
+            'sender_type' => 'bank_admin',
+            'name' => $name,
+            'email' => $email,
+            'subject' => $subject,
+            'message' => $message,
+            'status' => 'pending',
+        ]);
     }
 
     /**

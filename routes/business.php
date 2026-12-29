@@ -173,6 +173,7 @@ Route::middleware(['business.auth'])->group(function () {
         // Contact Us Management
         Route::controller(\App\Http\Controllers\Business\ContactUsController::class)->group(function () {
             Route::GET('/contacts', 'Index')->name('business.contacts');
+            Route::POST('/contacts/send', 'Send')->name('business.contacts.send');
             Route::GET('/contacts/view/{id}', 'ViewContact')->name('business.contacts.view');
             Route::POST('/contacts/reply/{id}', 'Reply')->name('business.contacts.reply');
             Route::GET('/contacts/delete/{id}', 'Delete')->name('business.contacts.delete');
