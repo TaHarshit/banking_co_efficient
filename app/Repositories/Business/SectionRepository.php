@@ -54,11 +54,11 @@ class SectionRepository
     public function StoreSection($data, $id = 0)
     {
         if ($id > 0) {
-            $section = Section::find($id);
-            if ($section) {
-                $section->update($data);
-                return $section;
-            }
+            $section = Section::where('id', $id)
+                ->where('business_id', $data['business_id'])
+                ->firstOrFail();
+            $section->update($data);
+            return $section;
         }
         return Section::create($data);
     }

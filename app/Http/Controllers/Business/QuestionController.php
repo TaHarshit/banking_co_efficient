@@ -80,6 +80,11 @@ class QuestionController extends Controller
      */
     public function Store(Request $request, $sectionId)
     {
+        $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
+        if (!$section) {
+            abort(404);
+        }
+
         $request->validate([
             'question_type' => 'required|string',
             'question_text_en' => 'required|string|max:500',

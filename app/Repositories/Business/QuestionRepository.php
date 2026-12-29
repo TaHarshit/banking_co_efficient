@@ -46,11 +46,11 @@ class QuestionRepository
     public function StoreQuestion($data, $id = 0)
     {
         if ($id > 0) {
-            $question = Question::find($id);
-            if ($question) {
-                $question->update($data);
-                return $question;
-            }
+            $question = Question::where('id', $id)
+                ->where('business_id', $data['business_id'])
+                ->firstOrFail();
+            $question->update($data);
+            return $question;
         }
         return Question::create($data);
     }
