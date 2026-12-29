@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AiJob;
 use App\Models\Business;
+use App\Models\LaunchUsageCounter;
 use App\Models\User;
 use App\Models\UserSubscriptions;
 use Illuminate\Support\Facades\DB;
@@ -64,41 +65,36 @@ class QuotaService
     }
 
     /**
+     * Determine whether Launch Safeguard caps are currently active (manual flag OR global auto-trigger).
+     */
+    public function isLaunchSafeguardActive(): bool
+    {
+        if (config('pricing.phase', 'post_launch') !== 'launch') {
+            return false;
+        }
+
+        if ((bool) config('pricing.launch_safeguard.enabled', false)) {
+            return true;
+        }
+
+        $autoTrigger = (int) config('pricing.launch_safeguard.auto_trigger_daily_analyses', 0);
+        if ($autoTrigger > 0) {
+            $todayGlobal = LaunchUsageCounter::where('user_id', 0)
+                ->whereDate('usage_date', now()->toDateString())
+                ->value('analyses_used');
+
+            return (int) $todayGlobal >= $autoTrigger;
+        }
+
+        return false;
+    }
+
+    /**
      * Build a unified quota summary for API responses and checks.
      */
     public function getSummary(User $user): array
     {
         $phase = config('pricing.phase', 'post_launch');
-
-        // Launch period bypass: no limitations for anyone during launch phase
-        if ($phase === 'launch') {
-            return [
-                'scope' => 'launch',
-                'pricing_phase' => $phase,
-                'currency' => config('pricing.currency', 'CHF'),
-                'is_active' => true,
-                'is_annual' => false,
-                'is_unlimited' => true,
-                'can_buy_recharge' => false,
-                'can_export_pdf' => true,
-                'full_profiling' => true,
-                'analyses_quota' => null,
-                'analyses_used' => 0,
-                'analyses_remaining' => null,
-                'recharge_analyses_total' => 0,
-                'recharge_analyses_used' => 0,
-                'recharge_analyses_remaining' => 0,
-                'low_analyses_alert' => false,
-                'questions_quota' => null,
-                'questions_used' => 0,
-                'questions_remaining' => null,
-                'recharge_questions_total' => 0,
-                'recharge_questions_used' => 0,
-                'recharge_questions_remaining' => 0,
-                'low_questions_alert' => false,
-                'renewal_reminder_days' => null,
-            ];
-        }
 
         // Admin testing bypass
         if ((int) $user->user_type === 1) {
@@ -129,7 +125,7 @@ class QuotaService
             ];
         }
 
-        // 1. Business / Organization pooled quota
+        // 1. Business / Organization pooled quota (always respected, even during launch)
         $business = $this->getActiveBusiness($user);
         if ($business) {
             $baseAnalysesRemaining = max(0, (int) $business->analyses_quota - (int) $business->analyses_used);
@@ -171,9 +167,9 @@ class QuotaService
             ];
         }
 
-        // 2. Individual active subscription period
+        // 2. Individual active paid/trial subscription period
         $sub = $this->getActiveSubscription($user);
-        if ($sub) {
+        if ($sub && ! ($phase === 'launch' && $sub->plan?->isLaunch())) {
             $plan = $sub->plan;
             $baseAnalysesRemaining = $sub->getRemainingBaseAnalyses();
             $rechargeAnalysesRemaining = $sub->getRemainingRechargeAnalyses();
@@ -213,6 +209,40 @@ class QuotaService
                 'low_questions_alert' => $totalQuestions > 0 && $remainingQuestions <= $this->getLowAlertThreshold($totalQuestions),
                 'renewal_reminder_days' => $isAnnual ? 7 : 2,
             ];
+        }
+
+        // 3. Launch period (unlimited by default, or capped when Launch Safeguard is active)
+        if ($phase === 'launch') {
+            if (! $this->isLaunchSafeguardActive()) {
+                return [
+                    'scope' => 'launch',
+                    'pricing_phase' => $phase,
+                    'currency' => config('pricing.currency', 'CHF'),
+                    'is_active' => true,
+                    'is_annual' => false,
+                    'is_unlimited' => true,
+                    'can_buy_recharge' => false,
+                    'can_export_pdf' => true,
+                    'full_profiling' => true,
+                    'analyses_quota' => null,
+                    'analyses_used' => 0,
+                    'analyses_remaining' => null,
+                    'recharge_analyses_total' => 0,
+                    'recharge_analyses_used' => 0,
+                    'recharge_analyses_remaining' => 0,
+                    'low_analyses_alert' => false,
+                    'questions_quota' => null,
+                    'questions_used' => 0,
+                    'questions_remaining' => null,
+                    'recharge_questions_total' => 0,
+                    'recharge_questions_used' => 0,
+                    'recharge_questions_remaining' => 0,
+                    'low_questions_alert' => false,
+                    'renewal_reminder_days' => null,
+                ];
+            }
+
+            return $this->buildLaunchSafeguardSummary($user, $phase);
         }
 
         // 3. No active subscription / Launch fallback
@@ -272,7 +302,7 @@ class QuotaService
         $rTotalCol = $isAnalysis ? 'recharge_analyses_total' : 'recharge_questions_total';
         $rUsedCol = $isAnalysis ? 'recharge_analyses_used' : 'recharge_questions_used';
 
-        if ((int) $user->user_type === 1 || config('pricing.phase') === 'launch') {
+        if ((int) $user->user_type === 1) {
             return [
                 'allowed' => true,
                 'source' => 'none',
@@ -283,7 +313,7 @@ class QuotaService
             ];
         }
 
-        return DB::transaction(function () use ($user, $isAnalysis, $quotaCol, $usedCol, $rTotalCol, $rUsedCol) {
+        return DB::transaction(function () use ($user, $metric, $isAnalysis, $quotaCol, $usedCol, $rTotalCol, $rUsedCol) {
             // 1. Business / Organization pooled quota
             if (! empty($user->business_id)) {
                 $business = Business::where('id', $user->business_id)->lockForUpdate()->first();
@@ -358,14 +388,21 @@ class QuotaService
                 ->first();
 
             if (! $sub) {
+                if (config('pricing.phase') === 'launch') {
+                    return $this->consumeLaunchSafeguard($user, $metric);
+                }
+
                 return [
                     'allowed' => false,
                     'error_code' => 'NO_ACTIVE_SUBSCRIPTION',
-                    'message' => config('pricing.phase') === 'launch'
-                        ? 'Please activate your launch offer to continue.'
-                        : 'You do not have an active subscription. Please start a free trial or subscribe to continue.',
+                    'message' => 'You do not have an active subscription. Please start a free trial or subscribe to continue.',
                     'can_buy_recharge' => false,
                 ];
+            }
+
+            // If user only has a free Launch row during launch phase, route through Launch Safeguard
+            if (config('pricing.phase') === 'launch' && $sub->plan?->isLaunch()) {
+                return $this->consumeLaunchSafeguard($user, $metric);
             }
 
             $plan = $sub->plan;
@@ -456,8 +493,175 @@ class QuotaService
                 Business::where('id', $businessId)->where($usedCol, '>', 0)->decrement($usedCol);
             } elseif ($source === 'business_recharge' && $businessId) {
                 Business::where('id', $businessId)->where($rUsedCol, '>', 0)->decrement($rUsedCol);
+            } elseif ($source === 'launch_safeguard' && $aiJob && $aiJob->user_id) {
+                $usageDate = $aiJob->created_at ? $aiJob->created_at->toDateString() : now()->toDateString();
+
+                LaunchUsageCounter::where('user_id', $aiJob->user_id)
+                    ->whereDate('usage_date', $usageDate)
+                    ->where($usedCol, '>', 0)
+                    ->decrement($usedCol);
+
+                LaunchUsageCounter::where('user_id', $aiJob->user_id)
+                    ->whereNull('usage_date')
+                    ->where($usedCol, '>', 0)
+                    ->decrement($usedCol);
+
+                LaunchUsageCounter::where('user_id', 0)
+                    ->whereDate('usage_date', $usageDate)
+                    ->where($usedCol, '>', 0)
+                    ->decrement($usedCol);
             }
         });
+    }
+
+    /**
+     * Enforce Launch Safeguard caps inside an active DB transaction.
+     */
+    protected function consumeLaunchSafeguard(User $user, string $metric): array
+    {
+        $isAnalysis = ($metric === 'analyses');
+        $usedCol = $isAnalysis ? 'analyses_used' : 'questions_used';
+        $today = now()->toDateString();
+
+        $globalCounter = LaunchUsageCounter::firstOrCreate(
+            ['user_id' => 0, 'usage_date' => $today],
+            ['analyses_used' => 0, 'questions_used' => 0]
+        );
+        $globalCounter = LaunchUsageCounter::where('id', $globalCounter->id)->lockForUpdate()->first();
+
+        $autoTrigger = (int) config('pricing.launch_safeguard.auto_trigger_daily_analyses', 0);
+        $safeguardActive = (bool) config('pricing.launch_safeguard.enabled', false)
+            || ($autoTrigger > 0 && (int) $globalCounter->analyses_used >= $autoTrigger);
+
+        if (! $safeguardActive) {
+            // Still increment global daily counter so auto_trigger_daily_analyses works seamlessly
+            $globalCounter->increment($usedCol);
+
+            return [
+                'allowed' => true,
+                'source' => 'none',
+                'subscription_id' => null,
+                'business_id' => null,
+                'can_export_pdf' => true,
+                'is_full_profile' => true,
+            ];
+        }
+
+        $globalLimit = (int) config('pricing.launch_safeguard.' . ($isAnalysis ? 'global_daily_analyses' : 'global_daily_questions'), 0);
+        if ($globalLimit > 0 && (int) $globalCounter->{$usedCol} >= $globalLimit) {
+            return [
+                'allowed' => false,
+                'error_code' => 'LAUNCH_CAPACITY_REACHED',
+                'message' => 'High demand today — free launch capacity resets tomorrow, or upgrade to Pro for immediate priority access.',
+                'can_buy_recharge' => false,
+            ];
+        }
+
+        $dailyCounter = LaunchUsageCounter::firstOrCreate(
+            ['user_id' => $user->id, 'usage_date' => $today],
+            ['analyses_used' => 0, 'questions_used' => 0]
+        );
+        $dailyCounter = LaunchUsageCounter::where('id', $dailyCounter->id)->lockForUpdate()->first();
+
+        $totalCounter = LaunchUsageCounter::firstOrCreate(
+            ['user_id' => $user->id, 'usage_date' => null],
+            ['analyses_used' => 0, 'questions_used' => 0]
+        );
+        $totalCounter = LaunchUsageCounter::where('id', $totalCounter->id)->lockForUpdate()->first();
+
+        $userDailyLimit = (int) config('pricing.launch_safeguard.' . ($isAnalysis ? 'per_user_daily_analyses' : 'per_user_daily_questions'), 0);
+        $userTotalLimit = (int) config('pricing.launch_safeguard.' . ($isAnalysis ? 'per_user_total_analyses' : 'per_user_total_questions'), 0);
+
+        if (
+            ($userDailyLimit > 0 && (int) $dailyCounter->{$usedCol} >= $userDailyLimit)
+            || ($userTotalLimit > 0 && (int) $totalCounter->{$usedCol} >= $userTotalLimit)
+        ) {
+            return [
+                'allowed' => false,
+                'error_code' => 'LAUNCH_FAIR_USE_LIMIT',
+                'message' => $isAnalysis
+                    ? 'You have reached the free launch fair-use limit for analyses. Upgrade to Pro for immediate access.'
+                    : 'You have reached the free launch fair-use limit for AI questions. Upgrade to Pro for immediate access.',
+                'can_buy_recharge' => false,
+            ];
+        }
+
+        $globalCounter->increment($usedCol);
+        $dailyCounter->increment($usedCol);
+        $totalCounter->increment($usedCol);
+
+        return [
+            'allowed' => true,
+            'source' => 'launch_safeguard',
+            'subscription_id' => null,
+            'business_id' => null,
+            'can_export_pdf' => true,
+            'is_full_profile' => true,
+        ];
+    }
+
+    /**
+     * Build quota summary for a free Launch user when Launch Safeguard is active.
+     */
+    protected function buildLaunchSafeguardSummary(User $user, string $phase): array
+    {
+        $today = now()->toDateString();
+
+        $daily = LaunchUsageCounter::where('user_id', $user->id)->whereDate('usage_date', $today)->first();
+        $total = LaunchUsageCounter::where('user_id', $user->id)->whereNull('usage_date')->first();
+
+        $dailyAnalysesLimit = (int) config('pricing.launch_safeguard.per_user_daily_analyses', 5);
+        $totalAnalysesLimit = (int) config('pricing.launch_safeguard.per_user_total_analyses', 20);
+        $dailyQuestionsLimit = (int) config('pricing.launch_safeguard.per_user_daily_questions', 25);
+        $totalQuestionsLimit = (int) config('pricing.launch_safeguard.per_user_total_questions', 100);
+
+        $dailyAnalysesUsed = (int) ($daily->analyses_used ?? 0);
+        $totalAnalysesUsed = (int) ($total->analyses_used ?? 0);
+        $dailyQuestionsUsed = (int) ($daily->questions_used ?? 0);
+        $totalQuestionsUsed = (int) ($total->questions_used ?? 0);
+
+        $analysesRemaining = min(
+            $dailyAnalysesLimit > 0 ? max(0, $dailyAnalysesLimit - $dailyAnalysesUsed) : PHP_INT_MAX,
+            $totalAnalysesLimit > 0 ? max(0, $totalAnalysesLimit - $totalAnalysesUsed) : PHP_INT_MAX
+        );
+        if ($analysesRemaining === PHP_INT_MAX) {
+            $analysesRemaining = null;
+        }
+
+        $questionsRemaining = min(
+            $dailyQuestionsLimit > 0 ? max(0, $dailyQuestionsLimit - $dailyQuestionsUsed) : PHP_INT_MAX,
+            $totalQuestionsLimit > 0 ? max(0, $totalQuestionsLimit - $totalQuestionsUsed) : PHP_INT_MAX
+        );
+        if ($questionsRemaining === PHP_INT_MAX) {
+            $questionsRemaining = null;
+        }
+
+        return [
+            'scope' => 'launch',
+            'pricing_phase' => $phase,
+            'currency' => config('pricing.currency', 'CHF'),
+            'is_active' => true,
+            'is_annual' => false,
+            'is_unlimited' => false,
+            'can_buy_recharge' => false,
+            'can_export_pdf' => true,
+            'full_profiling' => true,
+            'analyses_quota' => $dailyAnalysesLimit,
+            'analyses_used' => $dailyAnalysesUsed,
+            'analyses_remaining' => $analysesRemaining,
+            'recharge_analyses_total' => 0,
+            'recharge_analyses_used' => 0,
+            'recharge_analyses_remaining' => 0,
+            'low_analyses_alert' => $analysesRemaining !== null && $analysesRemaining <= $this->getLowAlertThreshold($dailyAnalysesLimit),
+            'questions_quota' => $dailyQuestionsLimit,
+            'questions_used' => $dailyQuestionsUsed,
+            'questions_remaining' => $questionsRemaining,
+            'recharge_questions_total' => 0,
+            'recharge_questions_used' => 0,
+            'recharge_questions_remaining' => 0,
+            'low_questions_alert' => $questionsRemaining !== null && $questionsRemaining <= $this->getLowAlertThreshold($dailyQuestionsLimit),
+            'renewal_reminder_days' => null,
+        ];
     }
 }
 

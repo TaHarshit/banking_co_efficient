@@ -115,7 +115,7 @@ Route::middleware(['basicFilter'])->group(function () {
         });
 
         Route::controller(PdfQuestionController::class)->group(function () {
-            Route::POST('pdf/ask', 'ask');
+            Route::POST('pdf/ask', 'ask')->middleware('throttle:ai-actions');
             Route::GET('pdf/history', 'getHistory');
             Route::GET('pdf/status', 'status');
             
@@ -149,8 +149,8 @@ Route::middleware(['basicFilter'])->group(function () {
         // AI Case Analysis and Plan Generation (async queue-based)
         // POST endpoints return a job_id immediately; poll GET ai/job-status/{job_id} for results.
         Route::controller(ClientCaseController::class)->group(function () {
-            Route::post('ai/analyze-case', 'analyzeCase');
-            Route::post('ai/generate-plan', 'generatePlan');
+            Route::post('ai/analyze-case', 'analyzeCase')->middleware('throttle:ai-actions');
+            Route::post('ai/generate-plan', 'generatePlan')->middleware('throttle:ai-actions');
             Route::get('ai/job-status/{job_id}', 'getAiJobStatus');
             Route::post('ai/rate-plan', 'ratePlan');
             Route::match(['get', 'post'], 'ai/client-cases-summary', 'summarizeClientCases');

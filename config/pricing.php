@@ -39,6 +39,25 @@ return [
         'questions' => null,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Launch Overflow & AI Cost Protection (Backup System)
+    |--------------------------------------------------------------------------
+    | Stays inactive when enabled = false (unless auto-trigger threshold is hit).
+    | Paid Pro and Business users always bypass these free Launch caps.
+    */
+    'launch_safeguard' => [
+        'enabled' => (bool) env('LAUNCH_SAFEGUARD_ENABLED', false),
+        'auto_trigger_daily_analyses' => (int) env('LAUNCH_AUTO_TRIGGER_DAILY_ANALYSES', 500),
+        'per_user_daily_analyses' => (int) env('LAUNCH_DAILY_ANALYSES_LIMIT', 5),
+        'per_user_total_analyses' => (int) env('LAUNCH_TOTAL_ANALYSES_LIMIT', 20),
+        'per_user_daily_questions' => (int) env('LAUNCH_DAILY_QUESTIONS_LIMIT', 25),
+        'per_user_total_questions' => (int) env('LAUNCH_TOTAL_QUESTIONS_LIMIT', 100),
+        'global_daily_analyses' => (int) env('LAUNCH_GLOBAL_DAILY_ANALYSES_LIMIT', 500),
+        'global_daily_questions' => (int) env('LAUNCH_GLOBAL_DAILY_QUESTIONS_LIMIT', 2500),
+        'rate_limit_per_minute' => (int) env('LAUNCH_AI_RATE_LIMIT_PER_MIN', 10),
+    ],
+
     'trial_quotas' => [
         'analyses' => 3,
         'questions' => 20,

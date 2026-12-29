@@ -877,7 +877,7 @@ class UserSubscriptionsCls
                 'purchase_token' => null,
                 'ios_product_id' => null,
                 'android_product_id' => null,
-                'is_unlimited' => true,
+                'is_unlimited' => (bool) ($summary['is_unlimited'] ?? true),
                 'can_export_pdf' => true,
                 'is_business_user' => false,
             ]));
