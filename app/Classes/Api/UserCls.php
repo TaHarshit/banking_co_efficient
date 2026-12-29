@@ -698,6 +698,124 @@ class UserCls
             $userData['business'] = new \stdClass();
         }
 
+        if ($user instanceof \App\Models\User) {
+            $userData['ai_profile_consent'] = $user->ai_profile_consent;
+            $userData['ai_profile_consented_at'] = $user->ai_profile_consented_at?->toDateTimeString();
+            $userData['ai_profile_consent_withdrawn_at'] = $user->ai_profile_consent_withdrawn_at?->toDateTimeString();
+            $userData['must_prompt_ai_profile_consent'] = $user->mustPromptAiProfileConsent();
+        }
+
         return $userData;
+    }
+
+    /**
+     * Join an existing authenticated individual user to a Business account using business_code.
+     */
+    public function JoinBusiness(array $postData): array
+    {
+        try {
+            $user = Auth::user();
+            if (! $user) {
+                return General::setResponse('UNAUTHORIZED', 'User not authenticated.');
+            }
+
+            $requiredValidate = Validate::required($postData, ['business_code']);
+            if ($requiredValidate->fails()) {
+                return General::setResponse('VALIDATION_ERROR', $requiredValidate->errors()->first());
+            }
+
+            $businessCode = trim((string) $postData['business_code']);
+            $business = Business::where('business_code', $businessCode)
+                ->where('status', 1)
+                ->first();
+
+            if (! $business) {
+                return General::setResponse('VALIDATION_ERROR', 'Invalid business code. Please check and try again.');
+            }
+
+            if (! empty($user->business_id)) {
+                if ((int) $user->business_id === (int) $business->id) {
+                    $isPending = in_array($user->status, ['pending', 2, '2'], true);
+                    $userData = $this->formatUserData($user);
+                    $userData['is_pending'] = $isPending;
+
+                    $data = General::setResponse(
+                        'SUCCESS',
+                        $isPending
+                            ? 'Your request to join this organization is pending administrator approval.'
+                            : 'You are already linked to this organization.'
+                    );
+                    $data['data'] = $userData;
+
+                    return $data;
+                }
+
+                return General::setResponse('VALIDATION_ERROR', 'You already belong to another organization.');
+            }
+
+            if (! $business->isSubscriptionActive()) {
+                $resp = General::setResponse('VALIDATION_ERROR', "This organization's subscription is not active. Please contact your administrator.");
+                $resp['code'] = 403;
+                $resp['error_code'] = 'BUSINESS_SUBSCRIPTION_INACTIVE';
+
+                return $resp;
+            }
+
+            $normalizedEmail = strtolower(trim((string) $user->email));
+            $isEmployee = \App\Models\Employee::where('business_id', $business->id)
+                ->whereRaw('LOWER(TRIM(email)) = ?', [$normalizedEmail])
+                ->exists();
+
+            if (! $isEmployee && $business->getRemainingQuota() <= 0) {
+                return General::setResponse('VALIDATION_ERROR', 'Business quota is full. Please contact the business owner.');
+            }
+
+            $quotaService = app(\App\Services\QuotaService::class);
+            $activeIndividualSub = $quotaService->getActiveSubscription($user);
+            $hasActivePaidIndividualSub = $activeIndividualSub && $activeIndividualSub->plan && ! $activeIndividualSub->plan->isFree();
+
+            DB::beginTransaction();
+
+            $user->business_id = $business->id;
+            $user->status = $isEmployee ? 'active' : 'pending';
+
+            if ($isEmployee) {
+                app(\App\Repositories\Api\UserSubscriptionsRepository::class)->cancelActiveFreePlans($user->id);
+            } else {
+                $user->api_token = null;
+                $user->tokens()->delete();
+            }
+
+            $user->save();
+            DB::commit();
+
+            if (function_exists('logBusinessActivity')) {
+                logBusinessActivity(
+                    'Users',
+                    $isEmployee ? 'Join (Auto-Approved)' : 'Join (Pending)',
+                    $user->id,
+                    "Existing user {$user->email} joined business via code {$business->business_code}",
+                    null,
+                    $business->id
+                );
+            }
+
+            $userData = $this->formatUserData($user->fresh());
+            $userData['is_pending'] = ! $isEmployee;
+            $userData['has_active_individual_subscription'] = (bool) $hasActivePaidIndividualSub;
+
+            $message = $isEmployee
+                ? 'Successfully joined ' . $business->name . '!'
+                : 'Request submitted! Please wait for approval from the business administrator.';
+
+            $data = General::setResponse('SUCCESS', $message);
+            $data['data'] = $userData;
+
+            return $data;
+        } catch (Exception $e) {
+            DB::rollBack();
+
+            return General::setResponse('OTHER_ERROR', $e->getMessage());
+        }
     }
 }

@@ -88,6 +88,7 @@ Route::middleware(['basicFilter'])->group(function () {
             Route::POST('user/complete_profile', 'CompleteProfile');
             Route::POST('user/profile_image_update', 'UpdateProfileImages');
             Route::POST('user/change_password', 'ChangePassword');
+            Route::POST('user/join-business', 'JoinBusiness');
             Route::POST('user/delete_account', 'DeleteAccount');
             Route::POST('user/logout', 'Logout');
         });
@@ -102,6 +103,7 @@ Route::middleware(['basicFilter'])->group(function () {
             Route::POST('experience/submit', 'SubmitResponses');
             Route::GET('experience/responses', 'GetResponses');
             Route::GET('experience/status', 'GetStatus');
+            Route::POST('experience/consent', 'UpdateConsent');
         });
 
         // Skill Assessment - All endpoints require authentication

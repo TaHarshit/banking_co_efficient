@@ -94,6 +94,13 @@ class UserController extends Controller
         return get_response($request, $data);
     }
 
+    public function JoinBusiness(Request $request)
+    {
+        $postData     = General::stripRequest($request->all());
+        $data         = $this->UserCls->JoinBusiness($postData);
+        return get_response($request, $data);
+    }
+
     public function UpdateProfileImages(Request $request)
     {
         $postData     = General::stripRequest($request->all());

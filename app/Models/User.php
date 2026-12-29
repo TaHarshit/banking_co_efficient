@@ -30,6 +30,10 @@ class User extends Authenticatable
         'password',
         'business_id',
         'status',
+        'ai_profile_consent',
+        'ai_profile_consented_at',
+        'ai_profile_consent_withdrawn_at',
+        'ai_profile_consent_version',
         'job_title',
         'institution',
         'department',
@@ -66,6 +70,9 @@ class User extends Authenticatable
             'paid_analyses_credits' => 'integer',
             'mfa_secret' => 'encrypted',
             'mfa_enabled_at' => 'datetime',
+            'ai_profile_consent' => 'boolean',
+            'ai_profile_consented_at' => 'datetime',
+            'ai_profile_consent_withdrawn_at' => 'datetime',
             // 'password' => 'hashed',
         ];
     }
@@ -96,10 +103,20 @@ class User extends Authenticatable
 
     /**
      * Generates a text summary of the user's behavioral profile based on their signup responses.
+     * Excludes consent-gated ("Your negotiation style") responses unless the user has explicitly consented.
      */
     public function getAiBehaviorProfile()
     {
-        $responses = $this->responses()->with('question', 'option')->get();
+        $hasConsent = $this->ai_profile_consent === true;
+
+        $responses = $this->responses()
+            ->with('question.section', 'option')
+            ->get()
+            ->filter(function ($response) use ($hasConsent) {
+                $requiresConsent = (bool) ($response->question?->section?->requires_consent ?? false);
+
+                return ! $requiresConsent || $hasConsent;
+            });
 
         if ($responses->isEmpty()) {
             return 'No behavioral profile data available for this user.';
@@ -107,6 +124,9 @@ class User extends Authenticatable
 
         $profile = "USER BEHAVIORAL PROFILE:\n";
         foreach ($responses as $response) {
+            if (! $response->question) {
+                continue;
+            }
             $questionText = $response->question->question_text_en;
             $value = $response->getValue();
             if ($value) {
@@ -115,6 +135,25 @@ class User extends Authenticatable
         }
 
         return $profile;
+    }
+
+    /**
+     * Check whether the user has stored responses in any consent-gated section.
+     */
+    public function hasNegotiationStyleResponses(): bool
+    {
+        return $this->responses()
+            ->whereHas('question.section', fn ($q) => $q->where('requires_consent', true))
+            ->exists();
+    }
+
+    /**
+     * True when a legacy user already answered the Negotiation Style section
+     * before consent tracking existed and must be prompted on next login.
+     */
+    public function mustPromptAiProfileConsent(): bool
+    {
+        return $this->ai_profile_consent === null && $this->hasNegotiationStyleResponses();
     }
 
     /**

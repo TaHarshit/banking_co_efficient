@@ -19,10 +19,12 @@ class Section extends Model
         'header_fr',
         'order',
         'is_active',
+        'requires_consent',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'requires_consent' => 'boolean',
         'order' => 'integer',
     ];
 

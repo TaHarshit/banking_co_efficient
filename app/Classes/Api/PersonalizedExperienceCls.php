@@ -7,8 +7,10 @@ use App\Repositories\Admin\QuestionRepository;
 use App\Repositories\Admin\QuestionOptionRepository;
 use App\Repositories\Api\UserResponseRepository;
 use App\Models\Question;
+use App\Models\User;
 use App\Models\UserResponse;
 use Exception;
+use Illuminate\Support\Facades\DB;
 
 class PersonalizedExperienceCls
 {
@@ -44,12 +46,15 @@ class PersonalizedExperienceCls
             $result = [];
 
             foreach ($sections as $section) {
+                $requiresConsent = (bool) ($section->requires_consent ?? false);
                 $sectionData = [
                     'id' => $section->id,
                     'title' => $section->title,
                     'subtitle' => $section->subtitle,
                     'header' => $section->header,
                     'order' => $section->order,
+                    'requires_consent' => $requiresConsent,
+                    'consent_prompt' => $requiresConsent ? $this->buildConsentPrompt($locale) : null,
                     'questions' => [],
                 ];
 
@@ -106,6 +111,7 @@ class PersonalizedExperienceCls
 
             return [
                 'success' => true,
+                'intro_notice' => config("consent.questionnaire_intro.{$locale}", config('consent.questionnaire_intro.en')),
                 'data' => $result,
                 'total_sections' => count($result),
             ];
@@ -123,6 +129,25 @@ class PersonalizedExperienceCls
     public function SubmitResponses($userId, $responses)
     {
         try {
+            $user = User::find($userId);
+
+            // Block saving answers to consent-gated ("Your negotiation style") sections without consent
+            $questionIds = collect($responses)->pluck('question_id')->filter()->unique()->values();
+            if ($questionIds->isNotEmpty()) {
+                $hasConsentGatedQuestion = Question::whereIn('id', $questionIds)
+                    ->whereHas('section', fn ($q) => $q->where('requires_consent', true))
+                    ->exists();
+
+                if ($hasConsentGatedQuestion && (! $user || $user->ai_profile_consent !== true)) {
+                    return [
+                        'success' => false,
+                        'code' => 403,
+                        'error_code' => 'CONSENT_REQUIRED',
+                        'message' => 'Consent is required before submitting negotiation style answers.',
+                    ];
+                }
+            }
+
             foreach ($responses as $response) {
                 $questionId = $response['question_id'];
                 $question = $this->QuestionRep->GetQuestion($questionId);
@@ -275,9 +300,9 @@ class PersonalizedExperienceCls
     }
 
     /**
-     * Get completion status for a user
+     * Get completion status for a user (including Negotiation Style consent state).
      */
-    public function GetCompletionStatus($userId, $businessId = null)
+    public function GetCompletionStatus($userId, $businessId = null, $locale = 'en')
     {
         try {
             $sections = $this->SectionRep->GetActiveSectionsByBusiness($businessId);
@@ -290,11 +315,18 @@ class PersonalizedExperienceCls
             }
 
             $percentage = $this->ResponseRep->GetCompletionPercentage($userId, $totalQuestions);
+            $user = User::find($userId);
 
             return [
                 'success' => true,
                 'total_questions' => $totalQuestions,
                 'completion_percentage' => $percentage,
+                'ai_profile_consent' => $user ? $user->ai_profile_consent : null,
+                'ai_profile_consented_at' => $user?->ai_profile_consented_at?->toDateTimeString(),
+                'ai_profile_consent_withdrawn_at' => $user?->ai_profile_consent_withdrawn_at?->toDateTimeString(),
+                'ai_profile_consent_version' => $user?->ai_profile_consent_version,
+                'must_prompt_ai_profile_consent' => $user ? $user->mustPromptAiProfileConsent() : false,
+                'consent_prompt' => $this->buildConsentPrompt($locale),
             ];
         } catch (Exception $e) {
             return [
@@ -302,5 +334,76 @@ class PersonalizedExperienceCls
                 'message' => $e->getMessage(),
             ];
         }
+    }
+
+    /**
+     * Grant, skip, withdraw, or refuse consent for the Negotiation Style section.
+     * Withdrawing or refusing deletes all stored responses for consent-gated sections.
+     */
+    public function UpdateNegotiationStyleConsent(User $user, bool $consent, ?string $action = null): array
+    {
+        try {
+            $deletedCount = 0;
+
+            DB::transaction(function () use ($user, $consent, $action, &$deletedCount) {
+                if ($consent) {
+                    $user->ai_profile_consent = true;
+                    $user->ai_profile_consented_at = now();
+                    $user->ai_profile_consent_version = config('consent.version', 'v1');
+                    $user->save();
+
+                    return;
+                }
+
+                $hadPriorConsentOrAnswers = ($user->ai_profile_consent === true)
+                    || $user->hasNegotiationStyleResponses();
+                $isWithdrawal = in_array($action, ['withdraw', 'refuse'], true) || $hadPriorConsentOrAnswers;
+
+                $user->ai_profile_consent = false;
+                if ($isWithdrawal) {
+                    $user->ai_profile_consent_withdrawn_at = now();
+                }
+                $user->save();
+
+                // Delete all answers in consent-gated sections
+                $deletedCount = UserResponse::where('user_id', $user->id)
+                    ->whereHas('question.section', fn ($q) => $q->where('requires_consent', true))
+                    ->delete();
+            });
+
+            $user->refresh();
+
+            return [
+                'success' => true,
+                'message' => $consent
+                    ? 'Consent recorded successfully.'
+                    : ($deletedCount > 0 ? 'Consent withdrawn and answers deleted.' : 'Section skipped.'),
+                'deleted_responses_count' => $deletedCount,
+                'ai_profile_consent' => $user->ai_profile_consent,
+                'ai_profile_consented_at' => $user->ai_profile_consented_at?->toDateTimeString(),
+                'ai_profile_consent_withdrawn_at' => $user->ai_profile_consent_withdrawn_at?->toDateTimeString(),
+                'ai_profile_consent_version' => $user->ai_profile_consent_version,
+                'must_prompt_ai_profile_consent' => false,
+            ];
+        } catch (Exception $e) {
+            return [
+                'success' => false,
+                'message' => $e->getMessage(),
+            ];
+        }
+    }
+
+    protected function buildConsentPrompt(string $locale): array
+    {
+        $lang = $locale === 'fr' ? 'fr' : 'en';
+
+        return [
+            'version' => config('consent.version', 'v1'),
+            'section_title' => config("consent.negotiation_style.section_title.{$lang}"),
+            'description' => config("consent.negotiation_style.description.{$lang}"),
+            'checkbox_label' => config("consent.negotiation_style.checkbox_label.{$lang}"),
+            'continue_button' => config("consent.negotiation_style.continue_button.{$lang}"),
+            'skip_button' => config("consent.negotiation_style.skip_button.{$lang}"),
+        ];
     }
 }
