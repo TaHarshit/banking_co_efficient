@@ -184,4 +184,40 @@ Route::group(['middleware' => ['auth', 'admin.auth']], function () {
     });
 });
 
+    // Coaching & Webinars Scheduling
+    Route::prefix('coaching')->name('admin.coaching.')->group(function () {
+        Route::controller(\App\Http\Controllers\Admin\CoachingAvailabilityController::class)->group(function () {
+            Route::GET('/availability', 'index')->name('availability');
+            Route::POST('/availability/toggle-day', 'toggleDay')->name('availability.toggle');
+            Route::GET('/availability/day-details', 'getDayDetails')->name('availability.day_details');
+            Route::POST('/availability/day-settings', 'updateDaySettings')->name('availability.day_settings');
+            Route::POST('/availability/toggle-slot', 'toggleSlot')->name('availability.toggle_slot');
+            Route::POST('/availability/config', 'updateScheduleConfig')->name('availability.config');
+            Route::POST('/availability/leave', 'storeLeave')->name('availability.leave.store');
+            Route::DELETE('/availability/leave/{id}', 'deleteLeave')->name('availability.leave.delete');
+            Route::POST('/availability/holiday', 'storeHoliday')->name('availability.holiday.store');
+        });
+
+        Route::controller(\App\Http\Controllers\Admin\CoachingSessionController::class)->group(function () {
+            Route::GET('/sessions', 'index')->name('sessions.index');
+            Route::GET('/sessions/create', 'create')->name('sessions.create');
+            Route::POST('/sessions', 'store')->name('sessions.store');
+            Route::GET('/sessions/{id}/edit', 'edit')->name('sessions.edit');
+            Route::POST('/sessions/{id}', 'update')->name('sessions.update');
+            Route::POST('/sessions/toggle-visibility', 'toggleVisibility')->name('sessions.toggle_visibility');
+            Route::GET('/sessions/{id}/delete', 'destroy')->name('sessions.destroy');
+        });
+
+        Route::controller(\App\Http\Controllers\Admin\CoachingRequestController::class)->group(function () {
+            Route::GET('/requests', 'index')->name('requests.index');
+            Route::POST('/requests/{id}/propose', 'proposeSlot')->name('requests.propose');
+            Route::POST('/requests/{id}/decline', 'decline')->name('requests.decline');
+        });
+
+        Route::controller(\App\Http\Controllers\Admin\CoachingAttendeeController::class)->group(function () {
+            Route::GET('/attendees', 'index')->name('attendees.index');
+            Route::GET('/attendees/export-csv', 'exportCsv')->name('attendees.export_csv');
+        });
+    });
+
 });

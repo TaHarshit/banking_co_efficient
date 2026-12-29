@@ -52,6 +52,13 @@ return [
         'server_key' => env('FCM_SERVER_KEY'),
     ],
 
+    'stripe' => [
+        'key' => env('STRIPE_KEY'),
+        'secret' => env('STRIPE_SECRET_KEY'),
+        'webhook_secret' => env('STRIPE_COACHING_WEBHOOK_SECRET'),
+        'currency' => env('PRICING_CURRENCY', 'CHF'),
+    ],
+
     'apple_iap' => [
         // Legacy verifyReceipt (fallback during StoreKit 2 migration)
         'live_url'    => env('LIVE_IN_APP_PURCHASE_VERIFY_RECEIPT_URL', 'https://buy.itunes.apple.com/verifyReceipt'),

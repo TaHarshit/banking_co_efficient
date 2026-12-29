@@ -102,6 +102,22 @@ class User extends Authenticatable
     }
 
     /**
+     * Get the coaching requests submitted by the user.
+     */
+    public function coachingRequests(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CoachingRequest::class);
+    }
+
+    /**
+     * Get the coaching bookings for the user.
+     */
+    public function coachingBookings(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CoachingBooking::class);
+    }
+
+    /**
      * Generates a text summary of the user's behavioral profile based on their signup responses.
      * Excludes consent-gated ("Your negotiation style") responses unless the user has explicitly consented.
      */

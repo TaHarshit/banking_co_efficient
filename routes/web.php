@@ -41,5 +41,11 @@ Route::Get('/test-mail', function (\Illuminate\Http\Request $request) {
 });
 
 
+// Coaching Stripe Checkout Web Landing Pages
+Route::controller(\App\Http\Controllers\Web\CoachingPaymentController::class)->prefix('coaching/payment')->name('coaching.payment.')->group(function () {
+    Route::GET('/success', 'success')->name('success');
+    Route::GET('/cancel', 'cancel')->name('cancel');
+});
+
 // Include business routes with prefix
 Route::prefix('business')->group(base_path('routes/business.php'));

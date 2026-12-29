@@ -67,6 +67,40 @@
         </li>
 
         <li class="nav-item">
+            @php
+                $isSchedulingActive = request()->routeIs('admin.coaching.*');
+            @endphp
+            <a class="nav-link {{ $isSchedulingActive ? 'active' : 'collapsed' }}" data-bs-target="#scheduling-nav" data-bs-toggle="collapse" href="#">
+                <i class="bi bi-calendar3"></i>
+                <span>Scheduling</span>
+                <span class="badge bg-primary ms-2" style="font-size: 0.65rem;">NEW</span>
+                <i class="bi bi-chevron-down ms-auto"></i>
+            </a>
+            <ul id="scheduling-nav" class="nav-content collapse {{ $isSchedulingActive ? 'show' : '' }}" data-bs-parent="#sidebar-nav">
+                <li>
+                    <a href="{{ route('admin.coaching.availability') }}" class="{{ request()->routeIs('admin.coaching.availability') ? 'active' : '' }}">
+                        <i class="bi bi-circle"></i><span>Availability</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('admin.coaching.sessions.index') }}" class="{{ request()->routeIs('admin.coaching.sessions.*') ? 'active' : '' }}">
+                        <i class="bi bi-circle"></i><span>Sessions &amp; seminars</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('admin.coaching.requests.index') }}" class="{{ request()->routeIs('admin.coaching.requests.*') ? 'active' : '' }}">
+                        <i class="bi bi-circle"></i><span>Coaching requests</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="{{ route('admin.coaching.attendees.index') }}" class="{{ request()->routeIs('admin.coaching.attendees.*') ? 'active' : '' }}">
+                        <i class="bi bi-circle"></i><span>Attendees</span>
+                    </a>
+                </li>
+            </ul>
+        </li>
+
+        <li class="nav-item">
             <a class="nav-link {{ request()->routeIs('admin.activity_logs.index') ? 'active' : 'collapsed' }}" href="{{ route('admin.activity_logs.index') }}">
                 <i class="bi bi-list-check"></i>
                 <span>{{ __('messages.activity_logs') }}</span>

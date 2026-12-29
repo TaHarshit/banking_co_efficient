@@ -31,6 +31,7 @@ Route::GET('user/reset_password/{token}', [UserController::class, 'ResetPassword
 Route::POST('user/update_password', [UserController::class, 'UpdatePassword'])->name('updatepassword');
 Route::POST('contact_us', [\App\Http\Controllers\Api\ContactUsController::class, 'Submit'])->name('contactus');
 Route::POST('webhooks/apple-notifications', [\App\Http\Controllers\Api\AppleWebhookController::class, 'handle'])->name('webhooks.apple-notifications');
+Route::POST('webhooks/stripe-coaching', [\App\Http\Controllers\Web\CoachingPaymentController::class, 'webhook'])->name('webhooks.stripe-coaching');
 
 Route::get('test-fcm-notification', function () {
     try {
@@ -170,6 +171,23 @@ Route::middleware(['basicFilter'])->group(function () {
         Route::controller(BookController::class)->group(function () {
             Route::POST('book/secure-access', 'getSecureAccess');
             Route::GET('book/details', 'details');
+        });
+
+        // Online Coaching & Webinars
+        Route::prefix('coaching')->controller(\App\Http\Controllers\Api\CoachingController::class)->group(function () {
+            Route::GET('/home', 'home');
+            Route::GET('/available-slots', 'availableSlots');
+            Route::GET('/request-options', 'requestOptions');
+            Route::POST('/requests', 'storeRequest');
+            Route::GET('/requests/{id}', 'showRequest');
+            Route::POST('/requests/{id}/accept', 'acceptSlot');
+            Route::POST('/requests/{id}/suggest-time', 'suggestAnotherTime');
+            Route::POST('/bookings/{id}/checkout', 'initCheckout');
+            Route::GET('/bookings/{id}/status', 'bookingStatus');
+            Route::POST('/bookings/{id}/cancel', 'cancelBooking');
+            Route::GET('/seminars/{id}', 'showSeminar');
+            Route::POST('/seminars/{id}/reserve', 'reserveSeminar');
+            Route::GET('/bookings/{id}/calendar.ics', 'downloadIcs');
         });
 
     });
