@@ -45,6 +45,8 @@ class BusinessCls
     public function Login($email, $password, $remember = false)
     {
         try {
+            $email = strtolower(trim((string) $email));
+
             // 1. First attempt: Bank Admin (Business account)
             if (Auth::guard('business')->attempt(['email' => $email, 'password' => $password], $remember)) {
                 $business = Auth::guard('business')->user();
@@ -57,8 +59,8 @@ class BusinessCls
                     ];
                 }
 
+                session()->forget(['manager_id', 'manager_name', 'manager_email', 'manager_department', 'mfa_verified_business', 'mfa_pending_secret_business']);
                 session(['business_role' => 'admin']);
-                session()->forget(['manager_id', 'manager_name', 'manager_email', 'manager_department']);
 
                 return [
                     'success' => true,
@@ -68,7 +70,7 @@ class BusinessCls
             }
 
             // 2. Second attempt: Bank Manager
-            $manager = \App\Models\BankManager::with('business')->where('email', $email)->first();
+            $manager = \App\Models\BankManager::with('business')->whereRaw('LOWER(email) = ?', [$email])->first();
             if ($manager && \Illuminate\Support\Facades\Hash::check($password, $manager->password)) {
                 if ($manager->status != 1) {
                     return [
@@ -87,7 +89,8 @@ class BusinessCls
                 // Log into business guard with tenant business context
                 Auth::guard('business')->login($manager->business, $remember);
 
-                // Set Bank Manager session variables
+                // Clear any previous MFA/admin state and set Bank Manager session variables
+                session()->forget(['mfa_verified_business', 'mfa_pending_secret_business']);
                 session([
                     'business_role'      => 'manager',
                     'manager_id'         => $manager->id,

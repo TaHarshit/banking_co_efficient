@@ -45,7 +45,7 @@
     <!-- ======= Header ======= -->
     <header id="header" class="header fixed-top d-flex align-items-center">
         <div class="d-flex align-items-center justify-content-between">
-            <a href="{{ route('business.dashboard') }}" class="logo d-flex align-items-center">
+            <a href="{{ session('business_role') === 'manager' ? route('business.skill-assessment.exam-results') : route('business.dashboard') }}" class="logo d-flex align-items-center">
                 <img src="{{ url('assets/img/logo.png') }}" alt="">
             </a>
             <i class="bi bi-list toggle-sidebar-btn"></i>
@@ -173,14 +173,6 @@
     <!-- ======= Sidebar ======= -->
     <aside id="sidebar" class="sidebar">
         <ul class="sidebar-nav" id="sidebar-nav">
-            <li class="nav-item">
-                <a class="nav-link {{ request()->routeIs('business.dashboard') ? '' : 'collapsed' }}"
-                    href="{{ route('business.dashboard') }}">
-                    <i class="bi bi-grid"></i>
-                    <span>{{ __('messages.dashboard') }}</span>
-                </a>
-            </li>
-
             @if (session('business_role') === 'manager')
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('business.skill-assessment.exam-results*') ? '' : 'collapsed' }}"
@@ -190,6 +182,13 @@
                     </a>
                 </li>
             @else
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->routeIs('business.dashboard') ? '' : 'collapsed' }}"
+                        href="{{ route('business.dashboard') }}">
+                        <i class="bi bi-grid"></i>
+                        <span>{{ __('messages.dashboard') }}</span>
+                    </a>
+                </li>
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('business.contacts*') ? '' : 'collapsed' }}"
                         href="{{ route('business.contacts') }}">

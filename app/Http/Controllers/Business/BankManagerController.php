@@ -26,7 +26,11 @@ class BankManagerController extends Controller
         $businessId = $this->getBusinessId();
         $business = Auth::guard('business')->user();
 
-        $query = BankManager::where('business_id', $businessId)->orderBy('created_at', 'desc');
+        $query = BankManager::where('business_id', $businessId)
+            ->withCount(['assignedUsers' => function ($q) use ($businessId) {
+                $q->where('users.business_id', $businessId);
+            }])
+            ->orderBy('created_at', 'desc');
 
         if ($request->filled('search')) {
             $search = trim($request->search);
@@ -232,6 +236,94 @@ class BankManagerController extends Controller
         logBusinessActivity('Managers', 'ResetMFA', $manager->id, "Reset MFA for bank manager: {$manager->name} ({$manager->email})", null, $businessId);
 
         Session::flash('message', __('messages.mfa_reset_admin_success'));
+        Session::flash('icon', 'success');
+
+        return redirect()->route('business.managers');
+    }
+
+    /**
+     * Get assignable users (employees and business-code users) for a bank manager
+     */
+    public function GetAssignments($id)
+    {
+        $businessId = $this->getBusinessId();
+        $manager = BankManager::where('business_id', $businessId)->findOrFail($id);
+
+        $employeeMap = Employee::where('business_id', $businessId)
+            ->get(['email', 'department'])
+            ->mapWithKeys(fn ($emp) => [strtolower($emp->email) => $emp->department]);
+
+        $users = User::where('business_id', $businessId)
+            ->orderBy('name')
+            ->orderBy('surname')
+            ->get(['id', 'name', 'surname', 'email', 'department', 'status'])
+            ->map(function ($user) use ($employeeMap) {
+                $emailKey = strtolower($user->email);
+                $isEmployee = $employeeMap->has($emailKey);
+                return [
+                    'id' => $user->id,
+                    'name' => trim($user->name . ' ' . ($user->surname ?? '')),
+                    'email' => $user->email,
+                    'department' => $isEmployee ? ($employeeMap->get($emailKey) ?: $user->department) : $user->department,
+                    'source' => $isEmployee ? 'employee' : 'business_code',
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'manager' => [
+                'id' => $manager->id,
+                'name' => $manager->name,
+            ],
+            'users' => $users,
+            'assigned_ids' => $manager->assignedUserIds(),
+        ]);
+    }
+
+    /**
+     * Sync assigned users for a bank manager
+     */
+    public function SyncAssignments(Request $request, $id)
+    {
+        $businessId = $this->getBusinessId();
+        $manager = BankManager::where('business_id', $businessId)->findOrFail($id);
+
+        $request->validate([
+            'user_ids'   => 'nullable|array',
+            'user_ids.*' => 'integer',
+        ]);
+
+        $requestedIds = array_map('intval', $request->input('user_ids', []));
+
+        // Enforce tenant isolation: only attach users belonging to this business
+        $validUserIds = empty($requestedIds)
+            ? []
+            : User::where('business_id', $businessId)
+                ->whereIn('id', $requestedIds)
+                ->pluck('id')
+                ->all();
+
+        $manager->assignedUsers()->sync($validUserIds);
+
+        logBusinessActivity(
+            'Managers',
+            'AssignUsers',
+            $manager->id,
+            "Updated assigned users for manager {$manager->name} ({$manager->email}): " . count($validUserIds) . " user(s)",
+            null,
+            $businessId
+        );
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => __('messages.manager_assignments_updated') ?? 'Assigned employees updated successfully.',
+                'assigned_count' => count($validUserIds),
+            ]);
+        }
+
+        Session::flash('message', __('messages.manager_assignments_updated') ?? 'Assigned employees updated successfully.');
         Session::flash('icon', 'success');
 
         return redirect()->route('business.managers');

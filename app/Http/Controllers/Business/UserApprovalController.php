@@ -111,6 +111,7 @@ class UserApprovalController extends Controller
             ->where('email', strtolower($user->email))
             ->delete();
 
+        $user->assignedManagers()->where('bank_managers.business_id', $business->id)->detach();
         $user->status = 2;
         $user->business_id = null;
         $user->save();
@@ -145,6 +146,7 @@ class UserApprovalController extends Controller
             ->where('email', strtolower($user->email))
             ->delete();
 
+        $user->assignedManagers()->where('bank_managers.business_id', $business->id)->detach();
         $user->business_id = null;
         $user->status = 1;
         $user->save();
@@ -196,6 +198,7 @@ class UserApprovalController extends Controller
                     ->where('email', strtolower($user->email))
                     ->delete();
 
+                $user->assignedManagers()->where('bank_managers.business_id', $business->id)->detach();
                 $user->business_id = null;
                 $user->status = 1;
                 $user->save();
@@ -244,6 +247,7 @@ class UserApprovalController extends Controller
                     ->where('email', strtolower($user->email))
                     ->delete();
 
+                $user->assignedManagers()->where('bank_managers.business_id', $business->id)->detach();
                 $user->status = 2;
                 $user->business_id = null;
                 $user->save();

@@ -136,7 +136,16 @@
             <div class="col-lg-8">
                 <div class="card">
                     <div class="card-body">
-                        <h5 class="card-title">{{ __('messages.answers') ?? 'Answers' }}</h5>
+                        <h5 class="card-title">
+                            {{ !empty($isManager) ? (__('messages.open_questions_to_grade') ?? 'Open Questions (Grading)') : (__('messages.answers') ?? 'Answers') }}
+                        </h5>
+
+                        @if (!empty($isManager))
+                            <div class="alert alert-info py-2 small mb-3">
+                                <i class="bi bi-shield-lock me-1"></i>
+                                {{ __('messages.manager_answers_hidden_notice') ?? 'Individual multiple-choice answers are hidden for managers. Only open questions requiring grading are shown.' }}
+                            </div>
+                        @endif
 
                         @forelse ($exam->answers as $index => $answer)
                             <div class="question-card card">

@@ -71,8 +71,17 @@ class BusinessDashboardController extends Controller
             return $t->business_id == $business->id;
         })->pluck('title', 'id')->toArray();
 
+        // Scope exam stats to assigned users when logged in as a Bank Manager
+        $assignedUserIds = null;
+        if (session('business_role') === 'manager') {
+            $manager = session('manager_id')
+                ? \App\Models\BankManager::where('business_id', $business->id)->find((int) session('manager_id'))
+                : null;
+            $assignedUserIds = $manager ? $manager->assignedUserIds() : [];
+        }
+
         // Get exam stats with business and type/template filters
-        $exam_stats = \App\Models\SkillAssessmentExam::getPercentageStats($business->id, $exam_template_id, $selected_exam_type);
+        $exam_stats = \App\Models\SkillAssessmentExam::getPercentageStats($business->id, $exam_template_id, $selected_exam_type, $assignedUserIds);
 
         return view('business.dashboard', [
             'business' => $business,

@@ -86,6 +86,15 @@ class User extends Authenticatable
     }
 
     /**
+     * Get the bank managers this user is assigned to.
+     */
+    public function assignedManagers()
+    {
+        return $this->belongsToMany(BankManager::class, 'bank_manager_user', 'user_id', 'bank_manager_id')
+            ->withTimestamps();
+    }
+
+    /**
      * Get the user's responses from the onboarding/signup questionnaire.
      */
     public function responses()

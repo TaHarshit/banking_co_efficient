@@ -57,10 +57,17 @@ class EmployeeRepository
     {
         $employee = $this->GetEmployee($id, $businessId);
         if ($employee) {
-            // Also detach the user from the business to free up the quota completely
-            \App\Models\User::where('business_id', $businessId)
+            // Also detach the user from the business and any manager assignments to free up the quota completely
+            $detachedUsers = \App\Models\User::where('business_id', $businessId)
                 ->where('email', strtolower($employee->email))
-                ->update(['business_id' => null, 'status' => '1']); // Set to default inactive/unassociated status
+                ->get();
+
+            foreach ($detachedUsers as $user) {
+                $user->assignedManagers()->where('bank_managers.business_id', $businessId)->detach();
+                $user->business_id = null;
+                $user->status = '1';
+                $user->save();
+            }
 
             return $employee->delete();
         }

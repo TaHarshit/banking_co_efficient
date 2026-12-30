@@ -70,6 +70,29 @@ class BankManager extends Authenticatable
     }
 
     /**
+     * Get the users (employees and business-code users) assigned to this manager.
+     */
+    public function assignedUsers()
+    {
+        return $this->belongsToMany(User::class, 'bank_manager_user', 'bank_manager_id', 'user_id')
+            ->withTimestamps();
+    }
+
+    /**
+     * Get IDs of users assigned to this manager within the same business.
+     *
+     * @return array<int, int>
+     */
+    public function assignedUserIds(): array
+    {
+        return $this->assignedUsers()
+            ->where('users.business_id', $this->business_id)
+            ->pluck('users.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
      * Check if the manager is active.
      */
     public function isActive(): bool

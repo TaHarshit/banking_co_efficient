@@ -41,6 +41,65 @@
             $('#confirm_url').attr('href', url);
             $('#confirmModal').modal('show');
         }
+
+        function openAssignModal(managerId, managerName) {
+            $('#assign_manager_name').text(managerName);
+            $('#assign_manager_form').attr('action', '{{ url('business/managers') }}/' + managerId + '/assignments');
+            $('#assign_user_search').val('');
+            $('#assign_users_list').html('<div class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm me-2"></div>{{ __('messages.loading') }}</div>');
+            $('#assignUsersModal').modal('show');
+
+            $.get('{{ url('business/managers') }}/' + managerId + '/assignments', function(res) {
+                if (!res || !res.success) {
+                    $('#assign_users_list').html('<div class="alert alert-danger mb-0">{{ __('messages.failed_to_load_users') }}</div>');
+                    return;
+                }
+                const assignedSet = new Set((res.assigned_ids || []).map(Number));
+                if (!res.users || res.users.length === 0) {
+                    $('#assign_users_list').html('<div class="text-center py-4 text-muted">{{ __('messages.no_business_users_yet') }}</div>');
+                    updateAssignCount();
+                    return;
+                }
+                let html = '';
+                res.users.forEach(function(u) {
+                    const checked = assignedSet.has(Number(u.id)) ? 'checked' : '';
+                    const badge = u.source === 'employee'
+                        ? '<span class="badge bg-light text-dark border ms-1">{{ __('messages.employee_badge') }}</span>'
+                        : '<span class="badge bg-info text-dark ms-1">{{ __('messages.business_code_user_badge') }}</span>';
+                    const dept = u.department ? '<span class="text-muted small ms-2">(' + $('<div>').text(u.department).html() + ')</span>' : '';
+                    const searchAttr = $('<div>').text((u.name + ' ' + u.email + ' ' + (u.department || '')).toLowerCase()).html();
+                    html += '<label class="list-group-item d-flex align-items-center gap-2 assign-user-row" data-search="' + searchAttr + '" style="cursor:pointer;">'
+                        + '<input class="form-check-input assign-user-checkbox mt-0" type="checkbox" name="user_ids[]" value="' + u.id + '" ' + checked + '>'
+                        + '<div class="flex-grow-1">'
+                        + '<div class="fw-semibold">' + $('<div>').text(u.name).html() + badge + dept + '</div>'
+                        + '<small class="text-muted">' + $('<div>').text(u.email).html() + '</small>'
+                        + '</div>'
+                        + '</label>';
+                });
+                $('#assign_users_list').html(html);
+                updateAssignCount();
+            }).fail(function() {
+                $('#assign_users_list').html('<div class="alert alert-danger mb-0">{{ __('messages.failed_to_load_users') }}</div>');
+            });
+        }
+
+        function updateAssignCount() {
+            const count = $('.assign-user-checkbox:checked').length;
+            $('#assign_selected_count').text(count);
+        }
+
+        $(document).on('change', '.assign-user-checkbox', updateAssignCount);
+        $(document).on('input', '#assign_user_search', function() {
+            const q = $(this).val().trim().toLowerCase();
+            $('.assign-user-row').each(function() {
+                const hay = $(this).attr('data-search') || '';
+                $(this).toggleClass('d-none', q !== '' && hay.indexOf(q) === -1);
+            });
+        });
+        function selectAllVisibleAssignUsers(select) {
+            $('.assign-user-row:not(.d-none) .assign-user-checkbox').prop('checked', select);
+            updateAssignCount();
+        }
     </script>
 @endsection
 
@@ -110,6 +169,7 @@
                                         <th>{{ __('messages.name') }}</th>
                                         <th>{{ __('messages.email') }}</th>
                                         <th>{{ __('messages.department') }}</th>
+                                        <th>{{ __('messages.assigned_employees') ?? 'Assigned Employees' }}</th>
                                         <th>{{ __('messages.phone') ?? 'Phone' }}</th>
                                         <th style="width: 100px;">{{ __('messages.status') }}</th>
                                         <th style="width: 120px;">{{ __('messages.date') ?? 'Created At' }}</th>
@@ -136,8 +196,16 @@
                                                 @if ($val->department)
                                                     <span class="badge bg-light text-dark border"><i class="bi bi-building me-1"></i>{{ $val->department }}</span>
                                                 @else
-                                                    <span class="text-muted small"><em>{{ __('messages.all_departments') ?? 'All Departments' }}</em></span>
+                                                    <span class="text-muted small"><em>{{ __('messages.na') ?? 'N/A' }}</em></span>
                                                 @endif
+                                            </td>
+                                            <td>
+                                                <button type="button"
+                                                    class="btn btn-sm {{ ($val->assigned_users_count ?? 0) > 0 ? 'btn-outline-primary' : 'btn-outline-secondary' }}"
+                                                    onclick="openAssignModal({{ $val->id }}, {{ json_encode($val->name) }})">
+                                                    <i class="bi bi-people me-1"></i>{{ $val->assigned_users_count ?? 0 }}
+                                                    {{ __('messages.assigned') ?? 'Assigned' }}
+                                                </button>
                                             </td>
                                             <td>{{ $val->phone ?? __('messages.na') }}</td>
                                             <td>
@@ -172,6 +240,12 @@
                                                         </form>
                                                     @endif
                                                     <a href="javascript:void(0);"
+                                                        onclick="openAssignModal({{ $val->id }}, {{ json_encode($val->name) }})"
+                                                        style="font-size: 18px; color: #198754 !important;"
+                                                        title="{{ __('messages.assign_employees') ?? 'Assign Employees / Users' }}">
+                                                        <i class="bi bi-person-lines-fill"></i>
+                                                    </a>
+                                                    <a href="javascript:void(0);"
                                                         onclick="openEditModal({{ json_encode($val) }})"
                                                         style="font-size: 18px; color: #00ACEF !important;"
                                                         title="{{ __('messages.edit') }}">
@@ -188,7 +262,7 @@
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="8" class="text-center py-4 text-muted">
+                                            <td colspan="9" class="text-center py-4 text-muted">
                                                 <i class="bi bi-person-x fs-1 d-block mb-2 text-secondary"></i>
                                                 {{ __('messages.no_managers_found') ?? 'No bank managers found.' }}
                                             </td>
@@ -239,7 +313,7 @@
                                     <option value="{{ $dept }}">
                                 @endforeach
                             </datalist>
-                            <small class="text-muted">{{ __('messages.department_scoping_hint') ?? 'Optional. Scopes results to this department if set.' }}</small>
+                            <small class="text-muted">{{ __('messages.department_optional_hint') ?? 'Optional label only. Exam visibility is controlled by assigned employees.' }}</small>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">{{ __('messages.phone') ?? 'Phone Number' }}</label>
@@ -302,6 +376,44 @@
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ __('messages.cancel') ?? 'Cancel' }}</button>
                         <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>{{ __('messages.save_changes') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Assign Employees / Users -->
+    <div class="modal fade" id="assignUsersModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <form id="assign_manager_form" method="POST" action="">
+                    @csrf
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="bi bi-people-fill me-2 text-primary"></i>
+                            {{ __('messages.assign_employees_to') ?? 'Assign Employees / Users to' }}: <span id="assign_manager_name"></span>
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-info py-2 small mb-3">
+                            <i class="bi bi-info-circle me-1"></i>
+                            {{ __('messages.assign_employees_hint') ?? 'Managers can only view exam results for users assigned here. By default, a manager sees nobody.' }}
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
+                            <input type="text" id="assign_user_search" class="form-control form-control-sm" style="max-width: 300px;"
+                                placeholder="{{ __('messages.search_by_name_email') ?? 'Search by name, email, or department...' }}">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-primary"><span id="assign_selected_count">0</span> {{ __('messages.selected') ?? 'selected' }}</span>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectAllVisibleAssignUsers(true)">{{ __('messages.select_all') ?? 'Select All' }}</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="selectAllVisibleAssignUsers(false)">{{ __('messages.clear') ?? 'Clear' }}</button>
+                            </div>
+                        </div>
+                        <div id="assign_users_list" class="list-group" style="max-height: 360px; overflow-y: auto;"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ __('messages.cancel') ?? 'Cancel' }}</button>
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i>{{ __('messages.save_assignments') ?? 'Save Assignments' }}</button>
                     </div>
                 </form>
             </div>

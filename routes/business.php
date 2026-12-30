@@ -60,10 +60,6 @@ Route::middleware(['business.auth'])->group(function () {
         Route::GET('/logout', 'Logout')->name('business.logout');
     });
 
-    Route::controller(BusinessDashboardController::class)->group(function () {
-        Route::GET('/dashboard', 'Dashboard')->name('business.dashboard');
-    });
-
     // Skill Assessment - Exam Results (Accessible to Bank Admin and Bank Manager)
     Route::controller(SkillAssessmentExamController::class)->group(function () {
         Route::GET('/skill-assessment/exam-results', 'ManageExams')->name('business.skill-assessment.exam-results');
@@ -74,6 +70,7 @@ Route::middleware(['business.auth'])->group(function () {
     // Routes restricted to Bank Administrators only
     Route::middleware(['business.admin_only'])->group(function () {
         Route::controller(BusinessDashboardController::class)->group(function () {
+            Route::GET('/dashboard', 'Dashboard')->name('business.dashboard');
             Route::GET('/profile', 'Profile')->name('business.profile');
             Route::POST('/profile/update', 'UpdateProfile')->name('business.profile.update');
         });
@@ -87,6 +84,8 @@ Route::middleware(['business.auth'])->group(function () {
             Route::POST('/managers/reset-mfa/{id}', 'ResetMfa')->name('business.managers.reset_mfa');
             Route::POST('/managers/status', 'ChangeStatus')->name('business.managers.status');
             Route::GET('/managers/delete/{id}', 'Delete')->name('business.managers.delete');
+            Route::GET('/managers/{id}/assignments', 'GetAssignments')->name('business.managers.assignments');
+            Route::POST('/managers/{id}/assignments', 'SyncAssignments')->name('business.managers.assignments.sync');
         });
 
         // Employee Management

@@ -37,6 +37,7 @@ class SkillAssessmentCls
             'message' => 'Exam templates retrieved successfully',
             'data' => $examTemplates,
             'source' => $businessId && $examTemplates->isNotEmpty() && $examTemplates->first()->business_id ? 'business' : 'admin',
+            'visibility_notice' => $businessId ? __('messages.exam_visibility_notice') : null,
         ]);
     }
 
@@ -58,6 +59,7 @@ class SkillAssessmentCls
             'message' => 'Sections retrieved successfully',
             'data' => $sections,
             'source' => $businessId && $sections->isNotEmpty() && $sections->first()->business_id ? 'business' : 'admin',
+            'visibility_notice' => $businessId ? __('messages.exam_visibility_notice') : null,
         ]);
     }
 
@@ -102,6 +104,7 @@ class SkillAssessmentCls
             return response()->json([
                 'status' => true,
                 'message' => 'Continuing existing exam',
+                'visibility_notice' => $businessId ? __('messages.exam_visibility_notice') : null,
                 'data' => [
                     'exam' => $existingExam,
                     'exam_template' => $examTemplate->load(['sections' => function ($query) use ($sectionBusinessId) {
@@ -137,6 +140,7 @@ class SkillAssessmentCls
         return response()->json([
             'status' => true,
             'message' => 'Exam started successfully',
+            'visibility_notice' => $businessId ? __('messages.exam_visibility_notice') : null,
             'data' => [
                 'exam' => $exam,
                 'exam_template' => $examTemplate->load(['sections' => function ($query) use ($sectionBusinessId) {

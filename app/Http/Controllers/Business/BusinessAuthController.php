@@ -100,6 +100,9 @@ class BusinessAuthController extends Controller
     public function ShowLoginForm()
     {
         if (Auth::guard('business')->check()) {
+            if (session('business_role') === 'manager') {
+                return redirect()->route('business.skill-assessment.exam-results');
+            }
             return redirect()->route('business.dashboard');
         }
         return view('business.login');

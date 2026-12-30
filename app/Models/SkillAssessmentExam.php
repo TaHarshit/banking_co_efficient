@@ -128,8 +128,19 @@ class SkillAssessmentExam extends Model
      * - 'global' => templates with NULL business_id
      * - 'business' => templates with a non-NULL business_id (optionally restricted to $businessId when provided)
      */
-    public static function getPercentageStats(?int $businessId = null, ?int $examTemplateId = null, ?string $examType = null): array
+    public static function getPercentageStats(?int $businessId = null, ?int $examTemplateId = null, ?string $examType = null, ?array $userIds = null): array
     {
+        $stats = [
+            '0-50' => 0,
+            '51-70' => 0,
+            '71-90' => 0,
+            '91-100' => 0,
+        ];
+
+        if ($userIds !== null && empty($userIds)) {
+            return $stats;
+        }
+
         $query = self::query()
             ->whereIn('status', ['completed', 'evaluated'])
             ->whereIn('id', function($q) {
@@ -138,6 +149,10 @@ class SkillAssessmentExam extends Model
                    ->whereIn('status', ['completed', 'evaluated'])
                    ->groupBy('user_id');
             });
+
+        if ($userIds !== null) {
+            $query->whereIn('user_id', $userIds);
+        }
 
         if ($businessId) {
             $query->whereHas('user', function ($q) use ($businessId) {

@@ -6,9 +6,32 @@
     <meta content="width=device-width, initial-scale=1.0" name="viewport">
     <title>{{ __('messages.setup_password') }} - {{ config('app.name') }}</title>
     <link href="{{ url('assets/img/favicon.png') }}" rel="icon">
+    <link href="{{ url('assets/img/apple-touch-icon.png') }}" rel="apple-touch-icon">
+    <link href="https://fonts.gstatic.com" rel="preconnect">
+    <link
+        href="https://fonts.googleapis.com/css?family=Open+Sans:300,300i,400,400i,600,600i,700,700i|Nunito:300,300i,400,400i,600,600i,700,700i|Poppins:300,300i,400,400i,500,500i,600,600i,700,700i"
+        rel="stylesheet">
     <link href="{{ url('assets/vendor/bootstrap/css/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ url('assets/vendor/bootstrap-icons/bootstrap-icons.css') }}" rel="stylesheet">
     <link href="{{ url('assets/css/style.css') }}" rel="stylesheet">
+    <style>
+        :root {
+            --primary: {{ env('APP_THEME_COLOR', '#4154f1') }};
+            --hov-primary: {{ env('APP_HOVER_THEME_COLOR', '#012970') }};
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            border-color: var(--primary);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--hov-primary);
+            border-color: var(--hov-primary);
+            color: #fff;
+        }
+    </style>
 </head>
 
 <body>
@@ -18,11 +41,16 @@
                 <div class="container">
                     <div class="row justify-content-center">
                         <div class="col-lg-5 col-md-6 d-flex flex-column align-items-center justify-content-center">
+                            <div class="d-flex justify-content-center py-4">
+                                <a href="#" class="logo d-flex align-items-center w-auto">
+                                    <span class="d-none d-lg-block">{{ __('messages.setup_your_password') }}</span>
+                                </a>
+                            </div>
                             <div class="card mb-3 w-100">
                                 <div class="card-body">
                                     <div class="pt-4 pb-2">
                                         <h5 class="card-title text-center pb-0 fs-4">{{ __('messages.welcome') }}, {{ $manager->name }}!</h5>
-                                        <p class="text-center small">{{ __('messages.setup_password_subtitle') ?? 'Set your password (minimum 12 characters).' }}</p>
+                                        <p class="text-center small">{{ __('messages.setup_password_subtitle') }}</p>
                                     </div>
 
                                     @if (Session::has('message'))
@@ -43,19 +71,35 @@
 
                                         <div class="col-12">
                                             <label for="password" class="form-label">{{ __('messages.password') }} {{ __('messages.password_min_12_chars') }}</label>
-                                            <input type="password" name="password" id="password" class="form-control @error('password') is-invalid @enderror" required minlength="12">
-                                            @error('password')
-                                                <div class="invalid-feedback">{{ $message }}</div>
-                                            @enderror
+                                            <div class="input-group has-validation">
+                                                <input type="password" name="password" id="password" class="form-control @error('password') is-invalid @enderror" required minlength="12">
+                                                <button class="btn btn-outline-secondary" type="button" onclick="toggleFieldVisibility('password', 'togglePasswordIcon')">
+                                                    <i class="bi bi-eye" id="togglePasswordIcon"></i>
+                                                </button>
+                                                @error('password')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
                                         </div>
 
                                         <div class="col-12">
-                                            <label for="password_confirmation" class="form-label">{{ __('messages.confirm_password') ?? 'Confirm Password' }}</label>
-                                            <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" required minlength="12">
+                                            <label for="password_confirmation" class="form-label">{{ __('messages.confirm_password') }}</label>
+                                            <div class="input-group has-validation">
+                                                <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" required minlength="12">
+                                                <button class="btn btn-outline-secondary" type="button" onclick="toggleFieldVisibility('password_confirmation', 'toggleConfirmPasswordIcon')">
+                                                    <i class="bi bi-eye" id="toggleConfirmPasswordIcon"></i>
+                                                </button>
+                                            </div>
                                         </div>
 
                                         <div class="col-12">
-                                            <button class="btn btn-primary w-100" type="submit">{{ __('messages.save') ?? 'Set Password' }}</button>
+                                            <button class="btn btn-primary w-100" type="submit">{{ __('messages.set_password_continue') }}</button>
+                                        </div>
+
+                                        <div class="col-12">
+                                            <p class="small mb-0 text-center">
+                                                <a href="{{ route('business.login') }}">{{ __('messages.already_have_password') }}</a>
+                                            </p>
                                         </div>
                                     </form>
                                 </div>
@@ -67,7 +111,19 @@
         </div>
     </main>
     <script src="{{ url('assets/vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+    <script>
+        function toggleFieldVisibility(inputId, iconId) {
+            var input = document.getElementById(inputId);
+            var icon = document.getElementById(iconId);
+            if (!input) return;
+            var isPassword = input.getAttribute('type') === 'password';
+            input.setAttribute('type', isPassword ? 'text' : 'password');
+            if (icon) {
+                icon.classList.toggle('bi-eye', !isPassword);
+                icon.classList.toggle('bi-eye-slash', isPassword);
+            }
+        }
+    </script>
 </body>
 
 </html>
-

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Business;
 
 use App\Http\Controllers\Controller;
+use App\Models\BankManager;
 use App\Models\SkillAssessmentExam;
 use App\Models\SkillAssessmentExamAnswer;
 use App\Models\SkillAssessmentExamTemplate;
@@ -15,6 +16,31 @@ class SkillAssessmentExamController extends Controller
     private function getBusinessId(): int
     {
         return (int) Auth::guard('business')->id();
+    }
+
+    private function isManager(): bool
+    {
+        return session('business_role') === 'manager';
+    }
+
+    /**
+     * Returns null for Bank Admin (full bank access), or an array of assigned user IDs for a Bank Manager.
+     *
+     * @return array<int, int>|null
+     */
+    private function getScopedManagerUserIds(int $businessId): ?array
+    {
+        if (!$this->isManager()) {
+            return null;
+        }
+
+        $managerId = (int) session('manager_id');
+        if ($managerId <= 0) {
+            return [];
+        }
+
+        $manager = BankManager::where('business_id', $businessId)->find($managerId);
+        return $manager ? $manager->assignedUserIds() : [];
     }
 
     /**
@@ -47,12 +73,14 @@ class SkillAssessmentExamController extends Controller
             });
         }
 
-        // Filter by department (scoped by manager department if assigned)
-        $managerDept = session('manager_department');
-        if (session('business_role') === 'manager' && !empty($managerDept) && !$request->filled('all_departments')) {
-            $query->whereHas('user', function ($q) use ($managerDept) {
-                $q->where('department', $managerDept);
-            });
+        // Scope strictly to assigned users for Bank Managers (default: nobody until assigned)
+        $assignedUserIds = $this->getScopedManagerUserIds($businessId);
+        if ($assignedUserIds !== null) {
+            if (empty($assignedUserIds)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereIn('user_id', $assignedUserIds);
+            }
         } elseif ($request->filled('department')) {
             $dept = trim($request->department);
             $query->whereHas('user', function ($q) use ($dept) {
@@ -136,7 +164,24 @@ class SkillAssessmentExamController extends Controller
         })
         ->findOrFail($id);
 
-        return view('business.skill-assessments.exam-results.view', compact('exam'));
+        $isManager = $this->isManager();
+        $assignedUserIds = $this->getScopedManagerUserIds($businessId);
+
+        if ($assignedUserIds !== null) {
+            if (empty($assignedUserIds) || !in_array((int) $exam->user_id, $assignedUserIds, true)) {
+                abort(403, __('messages.access_restricted_admin_only') ?? 'Access restricted.');
+            }
+
+            // Hide individual multiple-choice answers from managers; keep only open_text questions for grading
+            $exam->setRelation(
+                'answers',
+                $exam->answers->filter(function ($ans) {
+                    return optional($ans->question)->question_type === 'open_text';
+                })->values()
+            );
+        }
+
+        return view('business.skill-assessments.exam-results.view', compact('exam', 'isManager'));
     }
 
     /**
@@ -151,15 +196,33 @@ class SkillAssessmentExamController extends Controller
 
         $businessId = $this->getBusinessId();
 
-        $answer = SkillAssessmentExamAnswer::whereHas('exam', function ($q) use ($businessId) {
-            $q->where(function ($sub) use ($businessId) {
-                $sub->whereHas('user', function ($u) use ($businessId) {
-                    $u->where('business_id', $businessId);
-                })->orWhereHas('examTemplate', function ($t) use ($businessId) {
-                    $t->where('business_id', $businessId);
+        $answer = SkillAssessmentExamAnswer::with(['exam', 'question'])
+            ->whereHas('exam', function ($q) use ($businessId) {
+                $q->where(function ($sub) use ($businessId) {
+                    $sub->whereHas('user', function ($u) use ($businessId) {
+                        $u->where('business_id', $businessId);
+                    })->orWhereHas('examTemplate', function ($t) use ($businessId) {
+                        $t->where('business_id', $businessId);
+                    });
                 });
-            });
-        })->findOrFail($request->answer_id);
+            })->findOrFail($request->answer_id);
+
+        $assignedUserIds = $this->getScopedManagerUserIds($businessId);
+        if ($assignedUserIds !== null) {
+            if (empty($assignedUserIds) || !in_array((int) optional($answer->exam)->user_id, $assignedUserIds, true)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => __('messages.access_restricted_admin_only') ?? 'Access restricted.',
+                ], 403);
+            }
+
+            if (optional($answer->question)->question_type !== 'open_text') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Only open text questions can be scored.',
+                ], 403);
+            }
+        }
 
         $answer->score = $request->score;
         $answer->save();
