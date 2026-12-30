@@ -884,6 +884,7 @@ return [
     'mfa_manual_key_label' => 'Ou saisissez cette clé manuellement :',
     'mfa_enter_code' => 'Code d\'authentification à 6 chiffres',
     'mfa_enable_button' => 'Vérifier et activer la MFA',
+    'mfa_skip_button' => 'Ignorer pour le moment',
     'mfa_verify_title' => 'Authentification à deux facteurs',
     'mfa_verify_subtitle' => 'Saisissez le code à 6 chiffres de votre application d\'authentification.',
     'mfa_verify_button' => 'Vérifier',

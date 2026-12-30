@@ -852,6 +852,7 @@ return [
     'mfa_manual_key_label' => 'Or enter this key manually:',
     'mfa_enter_code' => '6-digit authentication code',
     'mfa_enable_button' => 'Verify & Enable MFA',
+    'mfa_skip_button' => 'Skip for now',
     'mfa_verify_title' => 'Two-Factor Authentication',
     'mfa_verify_subtitle' => 'Enter the 6-digit code from your authenticator app.',
     'mfa_verify_button' => 'Verify',

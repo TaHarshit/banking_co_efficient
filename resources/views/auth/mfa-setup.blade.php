@@ -79,6 +79,13 @@
                                         </div>
                                     </form>
 
+                                    <form method="POST" action="{{ $skipRoute }}" class="mt-2">
+                                        @csrf
+                                        <button type="submit" class="btn btn-outline-secondary w-100">
+                                            <i class="bi bi-skip-forward me-1"></i> {{ __('messages.mfa_skip_button') }}
+                                        </button>
+                                    </form>
+
                                     <div class="text-center mt-3">
                                         <a href="{{ $logoutRoute }}" class="small text-muted">{{ __('messages.logout') ?? 'Logout' }}</a>
                                     </div>

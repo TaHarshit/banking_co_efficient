@@ -42,6 +42,7 @@ class MfaController extends Controller
             'otpAuthUri' => $otpAuthUri,
             'accountLabel' => $label,
             'submitRoute' => route($context === 'admin' ? 'admin.mfa.setup.confirm' : 'business.mfa.setup.confirm'),
+            'skipRoute' => route($context === 'admin' ? 'admin.mfa.setup.skip' : 'business.mfa.setup.skip'),
             'logoutRoute' => route($context === 'admin' ? 'logout' : 'business.logout'),
         ]);
     }
@@ -71,6 +72,26 @@ class MfaController extends Controller
         session()->forget($pendingKey);
         session(["mfa_verified_{$context}" => true]);
         $request->session()->regenerate();
+
+        return redirect()->intended($this->defaultDashboardRoute($context));
+    }
+
+    /**
+     * Allow users without MFA enrolled to skip MFA setup for the current session.
+     */
+    public function skipSetup(Request $request)
+    {
+        [$context, $actor] = $this->resolveContext($request);
+        if (! $actor) {
+            return redirect()->route($context === 'admin' ? 'login' : 'business.login');
+        }
+
+        if ($actor->mfa_secret && $actor->mfa_enabled_at) {
+            return redirect()->route($context === 'admin' ? 'admin.mfa.verify' : 'business.mfa.verify');
+        }
+
+        session()->forget("mfa_pending_secret_{$context}");
+        session(["mfa_verified_{$context}" => true]);
 
         return redirect()->intended($this->defaultDashboardRoute($context));
     }

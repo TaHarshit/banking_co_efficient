@@ -51,6 +51,7 @@ Route::middleware(['business.auth'])->group(function () {
     Route::controller(\App\Http\Controllers\MfaController::class)->group(function () {
         Route::GET('/mfa/setup', 'showSetup')->name('business.mfa.setup');
         Route::POST('/mfa/setup', 'confirmSetup')->name('business.mfa.setup.confirm');
+        Route::POST('/mfa/skip', 'skipSetup')->name('business.mfa.setup.skip');
         Route::GET('/mfa/verify', 'showVerify')->name('business.mfa.verify');
         Route::POST('/mfa/verify', 'verify')->name('business.mfa.verify.submit');
         Route::POST('/mfa/email-otp', 'sendEmailOtp')->name('business.mfa.email_otp');

@@ -48,6 +48,7 @@ Route::group(['middleware' => ['auth', 'admin.auth']], function () {
     Route::controller(\App\Http\Controllers\MfaController::class)->group(function () {
         Route::GET('/mfa/setup', 'showSetup')->name('admin.mfa.setup');
         Route::POST('/mfa/setup', 'confirmSetup')->name('admin.mfa.setup.confirm');
+        Route::POST('/mfa/skip', 'skipSetup')->name('admin.mfa.setup.skip');
         Route::GET('/mfa/verify', 'showVerify')->name('admin.mfa.verify');
         Route::POST('/mfa/verify', 'verify')->name('admin.mfa.verify.submit');
         Route::POST('/mfa/email-otp', 'sendEmailOtp')->name('admin.mfa.email_otp');

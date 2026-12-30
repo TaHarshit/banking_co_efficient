@@ -255,5 +255,64 @@ class TotpMfaTest extends TestCase
         $this->assertNull($manager->mfa_secret);
         $this->assertNull($manager->mfa_enabled_at);
     }
+
+    public function test_admin_and_business_can_skip_mfa_setup_when_not_enrolled(): void
+    {
+        $admin = User::factory()->create([
+            'user_type' => '1',
+            'status' => 'active',
+            'mfa_secret' => null,
+            'mfa_enabled_at' => null,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.mfa.setup'))
+            ->assertOk()
+            ->assertSee(route('admin.mfa.setup.skip'));
+
+        $this->actingAs($admin)
+            ->post(route('admin.mfa.setup.skip'))
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertTrue(session('mfa_verified_admin'));
+        $this->assertNull($admin->fresh()->mfa_enabled_at);
+
+        $business = Business::create([
+            'name' => 'Skip MFA Bank',
+            'email' => 'skipmfa@example.com',
+            'password' => Hash::make('BankPass123456!'),
+            'business_code' => 'SKPMFA',
+            'status' => 1,
+        ]);
+
+        $this->actingAs($business, 'business')
+            ->get(route('business.mfa.setup'))
+            ->assertOk()
+            ->assertSee(route('business.mfa.setup.skip'));
+
+        $this->actingAs($business, 'business')
+            ->post(route('business.mfa.setup.skip'))
+            ->assertRedirect(route('business.dashboard'));
+
+        $this->assertTrue(session('mfa_verified_business'));
+        $this->assertNull($business->fresh()->mfa_enabled_at);
+    }
+
+    public function test_enrolled_user_cannot_bypass_mfa_via_skip(): void
+    {
+        $totp = app(TotpService::class);
+        $admin = User::factory()->create([
+            'user_type' => '1',
+            'status' => 'active',
+            'mfa_secret' => $totp->generateSecret(),
+            'mfa_enabled_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.mfa.setup.skip'))
+            ->assertRedirect(route('admin.mfa.verify'));
+
+        $this->assertNull(session('mfa_verified_admin'));
+    }
 }
 
