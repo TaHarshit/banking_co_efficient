@@ -9,8 +9,8 @@ load_dotenv(env_path)
 
 QDRANT_HOST = os.getenv("QDRANT_HOST", "qdrant") # Use 'qdrant' for docker
 
-# All collections we want to clear
-COLLECTIONS = ["pdf_chunks", "past_cases", "analyzed_cases"]
+# Only the book collection is stored in Qdrant
+COLLECTIONS = ["pdf_chunks"]
 
 def clear_db():
     # Try both the service name and the container name

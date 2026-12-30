@@ -1349,9 +1349,7 @@ class ClientCasesSummaryRequest(BaseModel):
     lang:         str | None = None
     focus:        str | None = None
 
-# --- Case Memory Storage ---
-CASES_COLLECTION    = "past_cases"
-ANALYZED_COLLECTION = "analyzed_cases"
+# Note: Case history is stored and scoped per user/client in MySQL (never in Qdrant).
 
 # ---------------------------------------------------------------------------
 # JSON Schemas — enforced via Infomaniak's json_schema response_format.
@@ -1576,19 +1574,7 @@ SUMMARIZE_CASES_RESPONSE_FORMAT = {
 
 # ---------------------------------------------------------------------------
 
-def ensure_collections():
-    for coll in [CASES_COLLECTION, ANALYZED_COLLECTION]:
-        try:
-            vector_db.get_collection(coll)
-        except:
-            print(f"Creating collection: {coll}...", flush=True)
-            vector_db.create_collection(
-                collection_name=coll,
-                vectors_config=VectorParams(size=384, distance=Distance.COSINE)
-            )
-
-# Initialize collections
-ensure_collections()
+# Qdrant only stores the negotiation book collection (`pdf_chunks`).
 
 
 def sanitize_json_response(content: str) -> str:
@@ -1797,20 +1783,7 @@ def analyze_case(request: CaseAnalysisRequest, accept_language: str | None = Hea
         query_vector = embed_model.encode(combined_input).tolist()
         print(f"[PERF] /analyze-case - Embedding: {time.time()-t0:.3f}s", flush=True)
 
-        # 2. Search Past Memory
-        t0 = time.time()
-        past_cases    = vector_db.query_points(collection_name=CASES_COLLECTION,    query=query_vector, limit=2).points
-        past_analysis = vector_db.query_points(collection_name=ANALYZED_COLLECTION, query=query_vector, limit=2).points
-        print(f"[PERF] /analyze-case - Memory Search: {time.time()-t0:.3f}s", flush=True)
-
-        past_context = "PAST CASES:\n"
-        for res in past_cases:
-            past_context += f"- {res.payload.get('objective', '')}\n"
-        past_context += "\nPAST AI ADVICE:\n"
-        for res in past_analysis:
-            past_context += f"- {res.payload.get('recommendations', '')}\n"
-
-        # 3. Search PDF Book
+        # 2. Search PDF Book
         t0 = time.time()
         source_file, source_filter = get_pdf_source_filter(output_lang)
         book_result = vector_db.query_points(
@@ -1880,8 +1853,6 @@ Your task: perform a deep, actionable analysis of the client case below.
 [BOOK KNOWLEDGE — Use these proven negotiation techniques]
 {context}
 
-[HISTORICAL MEMORY — Past similar cases & advice]
-{past_context}
 {client_history_context}
 [CURRENT CASE]
 Client Alias: {request.client_alias}
@@ -1969,28 +1940,6 @@ Required JSON structure:
         # Normalize suggested readings to guarantee authentic page numbers (> Page 2) and language alignment
         if "suggested_readings" in analysis and isinstance(analysis["suggested_readings"], list):
             analysis["suggested_readings"] = normalize_suggested_readings(analysis["suggested_readings"], output_lang)
-
-        # 5. Store in memory
-        t0 = time.time()
-        case_id = str(uuid.uuid4())
-
-        recommendations     = analysis.get("ai_recommendations", [])
-        recommendations_str = ", ".join(recommendations) if isinstance(recommendations, list) else str(recommendations)
-
-        vector_db.upsert(
-            collection_name=CASES_COLLECTION,
-            points=[PointStruct(id=case_id, vector=query_vector, payload={
-                "alias":     request.client_alias,
-                "objective": details.get("objective", "")
-            })]
-        )
-        vector_db.upsert(
-            collection_name=ANALYZED_COLLECTION,
-            points=[PointStruct(id=case_id, vector=query_vector, payload={
-                "recommendations": recommendations_str
-            })]
-        )
-        print(f"[PERF] /analyze-case - Storage: {time.time()-t0:.3f}s", flush=True)
 
         total_time = time.time() - start_time
         print(f"[PERF] /analyze-case - SUCCESS. Total: {total_time:.3f}s", flush=True)
