@@ -2,9 +2,9 @@
 
 namespace App\Classes\Business;
 
-use Illuminate\Support\Facades\Session;
 use App\Repositories\Business\SectionRepository;
 use Exception;
+use Illuminate\Support\Facades\Session;
 
 class SectionCls
 {
@@ -97,6 +97,7 @@ class SectionCls
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->back()->withInput();
         }
     }
@@ -120,6 +121,7 @@ class SectionCls
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->route('business.sections');
         }
     }
@@ -132,8 +134,9 @@ class SectionCls
         try {
             $res = $this->SectionRep->UpdateOrder($orderedIds, $businessId);
             if ($res) {
-                logBusinessActivity('Personalized Experience', 'Order Update', null, "Updated order of sections", ['order' => $orderedIds], $businessId);
+                logBusinessActivity('Personalized Experience', 'Order Update', null, 'Updated order of sections', ['order' => $orderedIds], $businessId);
             }
+
             return $res;
         } catch (Exception $e) {
             return false;
@@ -149,12 +152,12 @@ class SectionCls
             $this->SectionRep->ChangeStatus($id, $status, $businessId);
             $statusText = $status ? 'Active' : 'Inactive';
             logBusinessActivity('Personalized Experience', 'Status Change', $id, "Changed section status to: {$statusText}", ['status' => $status], $businessId);
+
             return 1;
         } catch (Exception $e) {
             return 0;
         }
     }
-
 
     /**
      * Count sections for a business

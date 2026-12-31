@@ -18,8 +18,7 @@ class CoachingAvailabilityController extends Controller
 {
     public function __construct(
         protected CoachingCalendarService $calendarService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request): View
     {
@@ -28,7 +27,7 @@ class CoachingAvailabilityController extends Controller
 
         $timezone = $selectedCoach?->timezone ?: 'Europe/Zurich';
         $baseMonth = $request->filled('month')
-            ? Carbon::parse($request->query('month') . '-01', $timezone)
+            ? Carbon::parse($request->query('month').'-01', $timezone)
             : Carbon::now($timezone)->startOfMonth();
 
         $nextMonth = $baseMonth->copy()->addMonth();
@@ -281,4 +280,3 @@ class CoachingAvailabilityController extends Controller
         return redirect()->back()->with('success', 'Holiday added.');
     }
 }
-

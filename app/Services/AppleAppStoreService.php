@@ -49,7 +49,17 @@ class AppleAppStoreService
 
             $expectedBundleId = config('services.apple_iap.bundle_id');
             $actualBundleId = $payload['bundleId'] ?? null;
-            if (! empty($expectedBundleId) && $actualBundleId !== $expectedBundleId) {
+            if (empty($expectedBundleId)) {
+                if (app()->isProduction() || ! app()->runningUnitTests()) {
+                    Log::error('[Apple StoreKit 2] APPLE_IAP_BUNDLE_ID is not configured.');
+
+                    return [
+                        'ok' => false,
+                        'message' => 'Apple bundle ID is not configured.',
+                        'transaction' => null,
+                    ];
+                }
+            } elseif ($actualBundleId !== $expectedBundleId) {
                 Log::warning('[Apple StoreKit 2] Bundle ID mismatch.', [
                     'expected' => $expectedBundleId,
                     'actual' => $actualBundleId,
@@ -69,7 +79,7 @@ class AppleAppStoreService
                 'raw_body' => json_encode($payload),
             ];
         } catch (Exception $e) {
-            Log::warning('[Apple StoreKit 2] JWS transaction verification failed: ' . $e->getMessage());
+            Log::warning('[Apple StoreKit 2] JWS transaction verification failed: '.$e->getMessage());
 
             return [
                 'ok' => false,
@@ -96,9 +106,11 @@ class AppleAppStoreService
         }
 
         $primaryEnv = $this->resolvePrimaryEnvironment();
-        $envsToTry = $primaryEnv === Environment::PRODUCTION
+        $allowSandboxFallback = $primaryEnv !== Environment::PRODUCTION
+            || (bool) config('services.apple_iap.allow_sandbox_in_production', false);
+        $envsToTry = ($primaryEnv === Environment::PRODUCTION && $allowSandboxFallback)
             ? [Environment::PRODUCTION, Environment::SANDBOX]
-            : [Environment::SANDBOX];
+            : [$primaryEnv];
 
         $lastError = 'Unable to verify transaction with App Store Server API.';
 
@@ -109,7 +121,15 @@ class AppleAppStoreService
                 $txInfo = $response->getTransactionInfo();
 
                 $expectedBundleId = config('services.apple_iap.bundle_id');
-                if (! empty($expectedBundleId) && $txInfo->getBundleId() !== $expectedBundleId) {
+                if (empty($expectedBundleId)) {
+                    if (app()->isProduction() || ! app()->runningUnitTests()) {
+                        return [
+                            'ok' => false,
+                            'message' => 'Apple bundle ID is not configured.',
+                            'transaction' => null,
+                        ];
+                    }
+                } elseif ($txInfo->getBundleId() !== $expectedBundleId) {
                     return [
                         'ok' => false,
                         'message' => 'Apple transaction bundle ID does not match this app.',
@@ -140,7 +160,7 @@ class AppleAppStoreService
                 break;
             } catch (Exception $e) {
                 $lastError = $e->getMessage();
-                Log::warning('[Apple StoreKit 2] getTransactionInfo exception: ' . $e->getMessage(), [
+                Log::warning('[Apple StoreKit 2] getTransactionInfo exception: '.$e->getMessage(), [
                     'env' => $env,
                 ]);
                 break;
@@ -171,9 +191,11 @@ class AppleAppStoreService
         }
 
         $primaryEnv = $this->resolvePrimaryEnvironment();
-        $envsToTry = $primaryEnv === Environment::PRODUCTION
+        $allowSandboxFallback = $primaryEnv !== Environment::PRODUCTION
+            || (bool) config('services.apple_iap.allow_sandbox_in_production', false);
+        $envsToTry = ($primaryEnv === Environment::PRODUCTION && $allowSandboxFallback)
             ? [Environment::PRODUCTION, Environment::SANDBOX]
-            : [Environment::SANDBOX];
+            : [$primaryEnv];
 
         foreach ($envsToTry as $env) {
             try {
@@ -225,7 +247,7 @@ class AppleAppStoreService
                 ]);
                 break;
             } catch (Exception $e) {
-                Log::warning('[Apple StoreKit 2] getAllSubscriptionStatuses exception: ' . $e->getMessage(), [
+                Log::warning('[Apple StoreKit 2] getAllSubscriptionStatuses exception: '.$e->getMessage(), [
                     'env' => $env,
                 ]);
                 break;
@@ -261,7 +283,17 @@ class AppleAppStoreService
             $meta = $body->getAppMetadata();
 
             $expectedBundleId = config('services.apple_iap.bundle_id');
-            if (! empty($expectedBundleId) && $meta->getBundleId() && $meta->getBundleId() !== $expectedBundleId) {
+            if (empty($expectedBundleId)) {
+                if (app()->isProduction() || ! app()->runningUnitTests()) {
+                    Log::error('[Apple Webhook V2] APPLE_IAP_BUNDLE_ID is not configured.');
+
+                    return [
+                        'ok' => false,
+                        'message' => 'Apple bundle ID is not configured.',
+                        'notification' => null,
+                    ];
+                }
+            } elseif ($meta->getBundleId() !== $expectedBundleId) {
                 Log::warning('[Apple Webhook V2] Bundle ID mismatch.', [
                     'expected' => $expectedBundleId,
                     'actual' => $meta->getBundleId(),
@@ -291,7 +323,7 @@ class AppleAppStoreService
                 ],
             ];
         } catch (Exception $e) {
-            Log::warning('[Apple Webhook V2] Verification failed: ' . $e->getMessage());
+            Log::warning('[Apple Webhook V2] Verification failed: '.$e->getMessage());
 
             return [
                 'ok' => false,
@@ -393,4 +425,3 @@ class AppleAppStoreService
         ];
     }
 }
-

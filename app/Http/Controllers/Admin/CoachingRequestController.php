@@ -16,8 +16,7 @@ class CoachingRequestController extends Controller
 {
     public function __construct(
         protected CoachingCalendarService $calendarService
-    ) {
-    }
+    ) {}
 
     public function index(Request $request): View
     {
@@ -74,7 +73,7 @@ class CoachingRequestController extends Controller
                 General::sendNotificationV1(
                     $coachingRequest->user_id,
                     'Coaching Slot Offered',
-                    'A slot has been offered for "' . $coachingRequest->topic_title . '" on ' . $proposedAt->copy()->timezone('Europe/Zurich')->format('d M Y, H:i'),
+                    'A slot has been offered for "'.$coachingRequest->topic_title.'" on '.$proposedAt->copy()->timezone('Europe/Zurich')->format('d M Y, H:i'),
                     ['type' => 'coaching_slot_offered', 'coaching_request_id' => $coachingRequest->id]
                 );
             } catch (\Throwable $e) {
@@ -106,4 +105,3 @@ class CoachingRequestController extends Controller
             ->with('success', 'Coaching request declined.');
     }
 }
-

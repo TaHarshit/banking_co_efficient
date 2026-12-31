@@ -2,9 +2,9 @@
 
 namespace App\Classes\Business;
 
-use Illuminate\Support\Facades\Session;
 use App\Models\SkillAssessmentSection;
 use Exception;
+use Illuminate\Support\Facades\Session;
 
 class SkillAssessmentSectionCls
 {
@@ -62,6 +62,7 @@ class SkillAssessmentSectionCls
                 $query->where('skill_assessment_exam_template_id', $examTemplateId);
             }
             $maxOrder = $query->max('order');
+
             return ($maxOrder ?? 0) + 1;
         } catch (Exception $e) {
             return 1;
@@ -74,9 +75,22 @@ class SkillAssessmentSectionCls
     public function StoreSection($request, $businessId, $id = 0)
     {
         try {
+            $templateId = $request->skill_assessment_exam_template_id ?? null;
+            if (! empty($templateId)) {
+                $ownsTemplate = \App\Models\SkillAssessmentExamTemplate::where('id', $templateId)
+                    ->where('business_id', $businessId)
+                    ->exists();
+                if (! $ownsTemplate) {
+                    Session::flash('message', __('messages.access_restricted_admin_only') ?? 'Invalid exam template selected.');
+                    Session::flash('icon', 'danger');
+
+                    return redirect()->route('business.skill-assessment.sections');
+                }
+            }
+
             $data = [
                 'business_id' => $businessId,
-                'skill_assessment_exam_template_id' => $request->skill_assessment_exam_template_id ?? null,
+                'skill_assessment_exam_template_id' => $templateId,
                 'title' => $request->title,
                 'title_fr' => $request->title_fr,
                 'description' => $request->description,
@@ -107,6 +121,7 @@ class SkillAssessmentSectionCls
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->back()->withInput();
         }
     }
@@ -135,6 +150,7 @@ class SkillAssessmentSectionCls
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->route('business.skill-assessment.sections');
         }
     }
@@ -155,10 +171,10 @@ class SkillAssessmentSectionCls
                 $statusText = $status ? 'Active' : 'Inactive';
                 logBusinessActivity('Skill Assessment', 'Status Change Section', $id, "Changed exam section status to: {$statusText}", ['status' => $status], $businessId);
             }
+
             return 1;
         } catch (Exception $e) {
             return 0;
         }
     }
-
 }

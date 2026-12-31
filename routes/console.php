@@ -10,15 +10,23 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote')->hourly();
 
 Artisan::command('logs:purge-expired', function () {
-    $cutoff = now()->subDays(30)->getTimestamp();
+    $days = max(1, (int) config('logging.api_log_retention_days', 30));
+    $cutoff = now()->subDays($days)->getTimestamp();
     $deleted = 0;
 
-    foreach ([storage_path('logs'), base_path('api-log')] as $dir) {
+    $directories = [
+        storage_path('logs'),
+        base_path('api-log'),
+        public_path('api-log'),
+        public_path('public/api-log'),
+    ];
+
+    foreach ($directories as $dir) {
         if (! File::isDirectory($dir)) {
             continue;
         }
 
-        foreach (File::files($dir) as $file) {
+        foreach (File::allFiles($dir) as $file) {
             if ($file->getFilename() === '.gitignore') {
                 continue;
             }
@@ -28,24 +36,75 @@ Artisan::command('logs:purge-expired', function () {
                 $deleted++;
             }
         }
+
+        // Remove empty subdirectories deepest-first
+        $subDirs = collect(File::directories($dir));
+        while ($subDirs->isNotEmpty()) {
+            $next = collect();
+            $candidates = [];
+            foreach ($subDirs as $subDir) {
+                $children = File::directories($subDir);
+                if (! empty($children)) {
+                    $next = $next->merge($children);
+                }
+                $candidates[] = $subDir;
+            }
+            foreach ($candidates as $candidate) {
+                if (File::isDirectory($candidate) && count(File::allFiles($candidate)) === 0 && count(File::directories($candidate)) === 0) {
+                    File::deleteDirectory($candidate);
+                }
+            }
+            $subDirs = $next;
+        }
     }
 
-    $this->info("Purged {$deleted} log file(s) older than 30 days.");
-})->purpose('Delete application and API log files older than 30 days');
+    $this->info("Purged {$deleted} log file(s) older than {$days} days.");
+})->purpose('Delete application and API log files recursively older than the configured retention period');
 
 Schedule::command('logs:purge-expired')->daily();
 
 Artisan::command('activity-logs:prune', function () {
-    $days = max(1, (int) env('ACTIVITY_LOG_RETENTION_DAYS', 30));
+    $days = max(1, (int) config('logging.activity_log_retention_days', 30));
     $cutoff = now()->subDays($days);
 
     $adminDeleted = \App\Models\AdminActivityLog::where('created_at', '<', $cutoff)->delete();
     $businessDeleted = \App\Models\BusinessActivityLog::where('created_at', '<', $cutoff)->delete();
 
     $this->info("Pruned {$adminDeleted} admin and {$businessDeleted} business activity logs older than {$days} days.");
-})->purpose('Delete admin and business activity logs older than the 30-day retention period');
+})->purpose('Delete admin and business activity logs older than the configured retention period');
 
 Schedule::command('activity-logs:prune')->daily();
+
+Artisan::command('retention:prune-data', function () {
+    $bookDays = max(1, (int) config('logging.book_access_log_retention_days', 90));
+    $contactDays = max(1, (int) config('logging.contact_us_retention_days', 180));
+    $sessionDays = max(1, (int) config('logging.session_retention_days', 7));
+
+    $bookDeleted = 0;
+    if (\Illuminate\Support\Facades\Schema::hasTable('book_access_logs')) {
+        $bookDeleted = \Illuminate\Support\Facades\DB::table('book_access_logs')
+            ->where('created_at', '<', now()->subDays($bookDays))
+            ->delete();
+    }
+
+    $sessionsDeleted = 0;
+    if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+        $sessionsDeleted = \Illuminate\Support\Facades\DB::table('sessions')
+            ->where('last_activity', '<', now()->subDays($sessionDays)->getTimestamp())
+            ->delete();
+    }
+
+    $contactDeleted = 0;
+    if (\Illuminate\Support\Facades\Schema::hasTable('contact_us')) {
+        $contactDeleted = \Illuminate\Support\Facades\DB::table('contact_us')
+            ->where('created_at', '<', now()->subDays($contactDays))
+            ->delete();
+    }
+
+    $this->info("Pruned {$bookDeleted} book access logs, {$sessionsDeleted} expired sessions, and {$contactDeleted} contact submissions.");
+})->purpose('Enforce GDPR storage limitation on access logs, sessions, and aged support messages');
+
+Schedule::command('retention:prune-data')->daily();
 
 Artisan::command('coaching:expire-holds', function (\App\Services\CoachingBookingService $bookingService) {
     $expired = $bookingService->expireStaleHolds();

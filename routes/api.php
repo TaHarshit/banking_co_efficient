@@ -1,20 +1,14 @@
 <?php
 
-use App\Http\Controllers\Api\CompanyController;
+use App\Http\Controllers\Api\BookController;
+use App\Http\Controllers\Api\ClientCaseController;
 use App\Http\Controllers\Api\ContactUsController;
-use App\Http\Controllers\Api\GetApiController;
-use App\Http\Controllers\Api\PostController;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\NotificationsController;
 use App\Http\Controllers\Api\PdfQuestionController;
-use App\Http\Controllers\Api\UserSubscriptionsController;
 use App\Http\Controllers\Api\PersonalizedExperienceController;
-use App\Repositories\Api\ContactUsRepository;
-use App\Http\Controllers\Api\ClientCaseController;
-use App\Http\Controllers\Api\CaseStudyController;
-use App\Http\Controllers\Api\BookController;
+use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\UserSubscriptionsController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -27,62 +21,27 @@ use App\Http\Controllers\Api\BookController;
 |
 */
 
-Route::GET('user/reset_password/{token}', [UserController::class, 'ResetPassword'])->name('password.reset');
-Route::POST('user/update_password', [UserController::class, 'UpdatePassword'])->name('updatepassword');
-Route::POST('contact_us', [\App\Http\Controllers\Api\ContactUsController::class, 'Submit'])->name('contactus');
+Route::POST('contact_us', [\App\Http\Controllers\Api\ContactUsController::class, 'Submit'])
+    ->middleware('throttle:contact-us')
+    ->name('contactus');
 Route::POST('webhooks/apple-notifications', [\App\Http\Controllers\Api\AppleWebhookController::class, 'handle'])->name('webhooks.apple-notifications');
 Route::POST('webhooks/stripe-coaching', [\App\Http\Controllers\Web\CoachingPaymentController::class, 'webhook'])->name('webhooks.stripe-coaching');
 
-Route::get('test-fcm-notification', function () {
-    try {
-        $userId = 5;
-        $token = 'fxevcRa8SM-aXDy01mNxJ0:APA91bHNPDxKXtPO_CFNwVfUrTyv_Mflt8MyU3qGXjUfUrQR3GbFUlQIXws_1i_1iUeT98AQ4B2GtutmsLWg9zumQg_8iKjB4ZwBfcJlNG1xJ1CRH7BcQoo';
-        
-        $user = \App\Models\User::find($userId);
-        if ($user) {
-            $user->device_token = $token;
-            $user->platform = 'WEB';
-            $user->save();
-        } else {
-            return response()->json(['error' => 'User 138 not found'], 404);
-        }
-
-        $test = \App\General\General::sendNotificationV1(
-            $userId,
-            'Test Notification',
-            'If you see this, notifications and token updates are working!',
-            ['case_id' => 123]
-        );
-
-        return response()->json([
-            'success' => true,
-            'message' => 'General::sendNotificationV1() called successfully for user 138'
-        ]);
-    } catch (\Exception $e) {
-        return response()->json([
-            'success' => false,
-            'error' => $e->getMessage()
-        ], 500);
-    }
-});
-
-
-
 Route::middleware(['basicFilter'])->group(function () {
     Route::controller(UserController::class)->group(function () {
-        Route::POST('user/signup', 'SignUp');
-        Route::POST('user/login', 'Login');
+        Route::POST('user/signup', 'SignUp')->middleware('throttle:login');
+        Route::POST('user/login', 'Login')->middleware('throttle:login');
         Route::GET('/setting', 'GetSetting');
-        Route::POST('user/forgot_password', 'ForgotPassword');
-        Route::POST('email/subscribe', 'subscribe');
-        Route::POST('email/unsubscribe', 'unsubscribe');
+        Route::POST('user/forgot_password', 'ForgotPassword')->middleware('throttle:password-reset');
+        Route::POST('email/subscribe', 'subscribe')->middleware('throttle:contact-us');
+        Route::POST('email/unsubscribe', 'unsubscribe')->middleware('throttle:contact-us');
     });
 
     Route::controller(ContactUsController::class)->group(function () {
-        Route::POST('contact_us/submit', 'Submit');
+        Route::POST('contact_us/submit', 'Submit')->middleware('throttle:contact-us');
     });
 
-    Route::middleware(['auth:api'])->group(function () {
+    Route::middleware(['auth:api', 'active.api_user'])->group(function () {
         Route::controller(UserController::class)->group(function () {
             Route::POST('user/get_profile', 'GetProfile');
             Route::POST('user/get_status', 'GetStatus');
@@ -90,6 +49,7 @@ Route::middleware(['basicFilter'])->group(function () {
             Route::POST('user/profile_image_update', 'UpdateProfileImages');
             Route::POST('user/change_password', 'ChangePassword');
             Route::POST('user/join-business', 'JoinBusiness');
+            Route::GET('user/export-data', 'ExportData');
             Route::POST('user/delete_account', 'DeleteAccount');
             Route::POST('user/logout', 'Logout');
         });
@@ -121,7 +81,7 @@ Route::middleware(['basicFilter'])->group(function () {
             Route::POST('pdf/ask', 'ask')->middleware('throttle:ai-actions');
             Route::GET('pdf/history', 'getHistory');
             Route::GET('pdf/status', 'status');
-            
+
             // Chat Sessions Management
             Route::POST('pdf/sessions/list', 'getSessions');
             Route::POST('pdf/sessions/create', 'createSession');
@@ -140,7 +100,7 @@ Route::middleware(['basicFilter'])->group(function () {
             Route::get('client-cases', 'index');
             Route::get('client-cases/clients', 'clients');
             Route::match(['get', 'post'], 'client-cases/check-client-id', 'checkClientId');
-            Route::match(['get', 'post'], 'client-cases/summary', 'summarizeClientCases');
+            Route::match(['get', 'post'], 'client-cases/summary', 'summarizeClientCases')->middleware('throttle:ai-actions');
             Route::match(['get', 'post'], 'client-cases/export-summary', 'exportSummaryPdf');
             Route::match(['get', 'post'], 'client-cases/summary/export-pdf', 'exportSummaryPdf');
             Route::get('client-cases/{id}', 'show');
@@ -156,15 +116,15 @@ Route::middleware(['basicFilter'])->group(function () {
             Route::post('ai/generate-plan', 'generatePlan')->middleware('throttle:ai-actions');
             Route::get('ai/job-status/{job_id}', 'getAiJobStatus');
             Route::post('ai/rate-plan', 'ratePlan');
-            Route::match(['get', 'post'], 'ai/client-cases-summary', 'summarizeClientCases');
+            Route::match(['get', 'post'], 'ai/client-cases-summary', 'summarizeClientCases')->middleware('throttle:ai-actions');
             Route::match(['get', 'post'], 'ai/export-summary', 'exportSummaryPdf');
             Route::match(['get', 'post'], 'ai/client-cases-summary/export-pdf', 'exportSummaryPdf');
         });
 
         Route::controller(UserSubscriptionsController::class)->group(function () {
-            Route::POST('transactions/init-payment', 'InitPayment'); 
-            Route::POST('transactions/complete-payment', 'CompletePayment'); 
-            Route::match(['get', 'post'], 'transactions/get_user_current_plan', 'GetUserCurrentPlan'); 
+            Route::POST('transactions/init-payment', 'InitPayment');
+            Route::POST('transactions/complete-payment', 'CompletePayment');
+            Route::match(['get', 'post'], 'transactions/get_user_current_plan', 'GetUserCurrentPlan');
         });
 
         // Secure Book PDF Access & Watermark Metadata

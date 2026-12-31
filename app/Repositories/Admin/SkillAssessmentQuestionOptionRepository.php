@@ -51,8 +51,10 @@ class SkillAssessmentQuestionOptionRepository extends BaseRepository
             $option = $this->model->find($id);
             if ($option) {
                 $option->update($optionData);
+
                 return $option;
             }
+
             return null;
         }
     }
@@ -65,8 +67,10 @@ class SkillAssessmentQuestionOptionRepository extends BaseRepository
         $option = $this->model->find($id);
         if ($option) {
             $option->delete();
+
             return true;
         }
+
         return false;
     }
 
@@ -78,8 +82,10 @@ class SkillAssessmentQuestionOptionRepository extends BaseRepository
         $option = $this->model->find($id);
         if ($option) {
             $option->update(['is_active' => $status]);
+
             return true;
         }
+
         return false;
     }
 
@@ -89,6 +95,7 @@ class SkillAssessmentQuestionOptionRepository extends BaseRepository
     public function GetNextOrder($questionId)
     {
         $maxOrder = $this->model->where('skill_assessment_question_id', $questionId)->max('order');
+
         return $maxOrder ? $maxOrder + 1 : 1;
     }
 
@@ -126,7 +133,7 @@ class SkillAssessmentQuestionOptionRepository extends BaseRepository
 
         // Guaranteed fallback: If question is single select (radio) and no option was marked correct,
         // mark the first option as correct
-        if ($questionType === 'radio' && !$hasCorrectOption && !empty($savedOptions)) {
+        if ($questionType === 'radio' && ! $hasCorrectOption && ! empty($savedOptions)) {
             $savedOptions[0]->update(['is_correct' => true]);
         }
 

@@ -8,7 +8,7 @@ class ChatSession extends Model
 {
     protected $fillable = [
         'user_id',
-        'title'
+        'title',
     ];
 
     /**

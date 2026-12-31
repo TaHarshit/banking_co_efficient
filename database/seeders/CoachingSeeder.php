@@ -42,4 +42,3 @@ class CoachingSeeder extends Seeder
         }
     }
 }
-

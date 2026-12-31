@@ -36,7 +36,7 @@ class AdminActivityLogController extends Controller
             'logs' => $logs,
             'modules' => $modules,
             'admins' => $admins,
-            'page_name' => 'Activity Logs'
+            'page_name' => 'Activity Logs',
         ]);
     }
 }

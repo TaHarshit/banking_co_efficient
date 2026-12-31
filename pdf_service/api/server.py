@@ -1,8 +1,10 @@
+import hmac
 import numpy as np
 import json
 import os
 from pathlib import Path
-from fastapi import FastAPI, Header
+from fastapi import FastAPI, Header, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -39,15 +41,41 @@ env_path = Path(__file__).resolve().parent.parent / ".env"
 load_dotenv(env_path)
 
 # FastAPI App Initialization
-app = FastAPI()
+APP_ENV = os.getenv("APP_ENV", "production").lower()
+PDF_SERVICE_SECRET = os.getenv("PDF_SERVICE_SECRET", "")
 
-# Enable CORS for Laravel integration
+app = FastAPI(
+    docs_url=None if APP_ENV == "production" else "/docs",
+    redoc_url=None,
+    openapi_url=None if APP_ENV == "production" else "/openapi.json",
+)
+
+
+@app.middleware("http")
+async def enforce_service_token(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/images/") or path == "/health":
+        return await call_next(request)
+    if not PDF_SERVICE_SECRET:
+        if APP_ENV == "production":
+            return JSONResponse({"detail": "Service authentication is not configured."}, status_code=503)
+    else:
+        provided = request.headers.get("X-Service-Token", "")
+        if not hmac.compare_digest(provided, PDF_SERVICE_SECRET):
+            return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    return await call_next(request)
+
+
+# Restrict CORS for Laravel integration
+cors_origins_env = os.getenv("CORS_ALLOW_ORIGINS", "")
+allowed_origins = [o.strip() for o in cors_origins_env.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "Accept-Language", "X-Service-Token"],
 )
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -104,15 +132,16 @@ rerank_model = CrossEncoder('cross-encoder/mmarco-mMiniLMv2-L12-H384-v1')
 # --- Initialize Qdrant Client ---
 def get_qdrant_client():
     hosts = [os.getenv("QDRANT_HOST", "qdrant"), "banking-qdrant"]
+    qdrant_api_key = os.getenv("QDRANT_API_KEY") or None
     for host in hosts:
         try:
-            c = QdrantClient(host=host, port=6333, timeout=5)
+            c = QdrantClient(host=host, port=6333, api_key=qdrant_api_key, timeout=5)
             c.get_collections()
             return c
         except:
             continue
     # Fallback to default
-    return QdrantClient(host="qdrant", port=6333)
+    return QdrantClient(host="qdrant", port=6333, api_key=qdrant_api_key)
 
 vector_db = get_qdrant_client()
 COLLECTION_NAME = "pdf_chunks"
@@ -1294,6 +1323,8 @@ _client = None
 def get_ai_client():
     global _client
     if _client is None:
+        if APP_ENV == "production" and not AI_API_BASE_URL:
+            raise RuntimeError("AI_API_BASE_URL must be configured in production.")
         kwargs = {
             "timeout":     120.0,
             "max_retries": 2,
@@ -1751,7 +1782,7 @@ def call_ai_with_retry(messages: list, max_tokens: int = 16384, max_retries: int
 # --- Health Check ---
 @app.get("/health")
 def health():
-    return {"status": "ok", "model": AI_CHAT_MODEL}
+    return {"status": "ok"}
 
 
 @app.post("/analyze-case")
@@ -1920,9 +1951,9 @@ Required JSON structure:
             print(f"[WARN] /analyze-case - JSON parse failed, attempting repair: {e}", flush=True)
             analysis = attempt_json_repair(sanitized, required_keys, response_format=ANALYZE_CASE_RESPONSE_FORMAT)
             if analysis is None:
+                print(f"[ERROR] /analyze-case - Malformed JSON after repair: {str(e)}", flush=True)
                 return {
-                    "error": f"AI returned malformed JSON and repair failed: {str(e)}",
-                    "raw_content": sanitized[:1000]
+                    "error": "AI returned malformed JSON response.",
                 }
 
         # Validate required fields
@@ -1932,7 +1963,8 @@ Required JSON structure:
             if repaired:
                 analysis = repaired
             else:
-                return {"error": f"AI response missing required fields: {missing}", "raw_content": sanitized[:500]}
+                print(f"[WARN] /analyze-case - Missing required fields: {missing}", flush=True)
+                return {"error": "AI response missing required fields."}
 
         # Sanitize output of any cover images / fake page 1 references
         analysis = sanitize_ai_output_content(analysis)
@@ -1948,7 +1980,7 @@ Required JSON structure:
 
     except Exception as e:
         print(f"[ERROR] /analyze-case: {str(e)}", flush=True)
-        return {"error": str(e)}
+        return {"error": "Case analysis failed due to an internal processing error."}
 
 
 @app.post("/generate-plan")
@@ -2204,9 +2236,9 @@ Required JSON structure (return ALL fields, keep steps detailed but concise):
             print(f"[WARN] /generate-plan - JSON parse failed, attempting repair: {e}", flush=True)
             parsed_content = attempt_json_repair(sanitized, required_fields, schema_template, response_format=GENERATE_PLAN_RESPONSE_FORMAT)
             if parsed_content is None:
+                print(f"[ERROR] /generate-plan - Malformed JSON after repair: {str(e)}", flush=True)
                 return {
-                    "error": f"AI returned malformed JSON and repair failed: {str(e)}",
-                    "raw_content": sanitized[:1000]
+                    "error": "AI returned malformed JSON response.",
                 }
 
         # Validate all required top-level fields
@@ -2217,7 +2249,7 @@ Required JSON structure (return ALL fields, keep steps detailed but concise):
             if repaired:
                 parsed_content = repaired
             else:
-                return {"error": f"AI response missing required fields: {missing_fields}", "raw_content": sanitized[:500]}
+                return {"error": "AI response missing required fields."}
 
         # Validate action_plan phases
         action_plan    = parsed_content.get("action_plan", {})
@@ -2228,7 +2260,7 @@ Required JSON structure (return ALL fields, keep steps detailed but concise):
             if repaired and all(p in repaired.get("action_plan", {}) for p in required_phases):
                 parsed_content = repaired
             else:
-                return {"error": f"AI response missing required action plan phases: {missing_phases}", "raw_content": sanitized[:500]}
+                return {"error": "AI response missing required action plan phases."}
 
         # Sanitize output of any cover images / fake page 1 references
         parsed_content = sanitize_ai_output_content(parsed_content)
@@ -2246,7 +2278,7 @@ Required JSON structure (return ALL fields, keep steps detailed but concise):
 
     except Exception as e:
         print(f"[ERROR] /generate-plan: {str(e)}", flush=True)
-        return {"error": str(e)}
+        return {"error": "Action plan generation failed due to an internal processing error."}
 
 
 @app.post("/summarize-client-cases")
@@ -2444,9 +2476,9 @@ Total Cases in History: {len(request.cases)}
             print(f"[WARN] /summarize-client-cases - JSON parse failed, attempting repair: {e}", flush=True)
             parsed_content = attempt_json_repair(sanitized, required_fields, schema_template, response_format=SUMMARIZE_CASES_RESPONSE_FORMAT)
             if parsed_content is None:
+                print(f"[ERROR] /summarize-client-cases - Malformed JSON after repair: {str(e)}", flush=True)
                 return {
-                    "error": f"AI returned malformed JSON and repair failed: {str(e)}",
-                    "raw_content": sanitized[:1000]
+                    "error": "AI returned malformed JSON response.",
                 }
 
         # Validate all required top-level fields
@@ -2457,7 +2489,7 @@ Total Cases in History: {len(request.cases)}
             if repaired:
                 parsed_content = repaired
             else:
-                return {"error": f"AI response missing required fields: {missing_fields}", "raw_content": sanitized[:500]}
+                return {"error": "AI response missing required fields."}
 
         parsed_content = sanitize_ai_output_content(parsed_content)
 
@@ -2468,7 +2500,7 @@ Total Cases in History: {len(request.cases)}
 
     except Exception as e:
         print(f"[ERROR] /summarize-client-cases: {str(e)}", flush=True)
-        return {"error": str(e)}
+        return {"error": "Client cases summary failed due to an internal processing error."}
 
 
 
@@ -2540,9 +2572,27 @@ def ask_post(request: QuestionRequest, accept_language: str | None = Header(defa
     return process_question(request.question, request.history, target_lang)
 
 
+def sanitize_chat_history(history: Any) -> list[dict[str, str]]:
+    if not isinstance(history, list):
+        return []
+    cleaned: list[dict[str, str]] = []
+    for item in history[-10:]:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role", "")).strip().lower()
+        if role not in ("user", "assistant"):
+            continue
+        content = str(item.get("content", "")).strip()
+        if not content:
+            continue
+        cleaned.append({"role": role, "content": content[:2000]})
+    return cleaned
+
+
 def process_question(query: str, history: list = [], target_lang: str | None = None):
     start_time = time.time()
     try:
+        history = sanitize_chat_history(history)
         # Enforce maximum query length (700 chars) to prevent CPU latency and timeout
         if query and len(query) > 700:
             query = query[:700].strip()
@@ -2830,7 +2880,7 @@ Context:
         import traceback
         traceback.print_exc()
         print(f"[ERROR] /ask (process_question): {str(e)}", flush=True)
-        return {"answer": f"Error: {str(e)}", "images": [], "reference_pages": []}
+        return {"answer": "An error occurred while processing your question.", "images": [], "reference_pages": []}
 
 
 if __name__ == "__main__":

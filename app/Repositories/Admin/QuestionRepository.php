@@ -77,10 +77,11 @@ class QuestionRepository extends BaseRepository
             if ($question) {
                 logAdminActivity('Personalized Experience', 'Update Question', $id, "Updated question in section ID: {$questionData['section_id']}", $questionData);
             }
+
             return $question;
         } else {
             // Set order to max + 1 for this section if not provided
-            if (!isset($data['order']) || $data['order'] == 0) {
+            if (! isset($data['order']) || $data['order'] == 0) {
                 $maxOrder = $this->model->where('section_id', $data['section_id'])->whereNull('business_id')->max('order') ?? 0;
                 $questionData['order'] = $maxOrder + 1;
             }
@@ -88,6 +89,7 @@ class QuestionRepository extends BaseRepository
             if ($question) {
                 logAdminActivity('Personalized Experience', 'Add Question', $question->id, "Added new question in section ID: {$questionData['section_id']}", $questionData);
             }
+
             return $question;
         }
     }
@@ -98,11 +100,12 @@ class QuestionRepository extends BaseRepository
     public function DeleteQuestion($id)
     {
         $question = $this->model->whereNull('business_id')->find($id);
-        $sectionId = $question ? $question->section_id : "N/A";
+        $sectionId = $question ? $question->section_id : 'N/A';
         $delete = $this->model->where('id', $id)->whereNull('business_id')->delete();
         if ($delete) {
             logAdminActivity('Personalized Experience', 'Delete Question', $id, "Deleted question from section ID: $sectionId");
         }
+
         return $delete;
     }
 
@@ -114,6 +117,7 @@ class QuestionRepository extends BaseRepository
         foreach ($orderedIds as $index => $id) {
             $this->model->where('id', $id)->whereNull('business_id')->update(['order' => $index + 1]);
         }
+
         return true;
     }
 
@@ -127,6 +131,7 @@ class QuestionRepository extends BaseRepository
             $statusText = $status ? 'Active' : 'Inactive';
             logAdminActivity('Personalized Experience', 'Status Change Question', $id, "Changed question status to: $statusText");
         }
+
         return $update;
     }
 
@@ -136,8 +141,10 @@ class QuestionRepository extends BaseRepository
     public function GetNextOrder($sectionId)
     {
         $maxOrder = $this->model->where('section_id', $sectionId)->whereNull('business_id')->max('order') ?? 0;
+
         return $maxOrder + 1;
     }
+
     /**
      * Delete all questions for a section
      */
@@ -159,6 +166,7 @@ class QuestionRepository extends BaseRepository
         }
 
         logAdminActivity('Personalized Experience', 'Delete All Questions', null, "Deleted all questions for section ID: $sectionId");
+
         return true;
     }
 }

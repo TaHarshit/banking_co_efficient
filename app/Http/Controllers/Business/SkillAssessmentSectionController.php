@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Business;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Business\SkillAssessmentSectionCls;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -58,6 +58,7 @@ class SkillAssessmentSectionController extends Controller
         }
 
         $nextOrder = $this->SectionCls->GetNextOrder($this->getBusinessId(), $examTemplateId);
+
         return view('business.skill-assessments.sections.addedit', compact('nextOrder', 'examTemplate', 'examTemplateId'));
     }
 
@@ -67,7 +68,7 @@ class SkillAssessmentSectionController extends Controller
     public function Edit($id)
     {
         $data = $this->SectionCls->GetSection($id, $this->getBusinessId());
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('business.skill-assessment.sections');
         }
 
@@ -95,6 +96,7 @@ class SkillAssessmentSectionController extends Controller
         ]);
 
         $id = $request->input('id', 0);
+
         return $this->SectionCls->StoreSection($request, $this->getBusinessId(), $id);
     }
 
@@ -113,6 +115,7 @@ class SkillAssessmentSectionController extends Controller
     {
         $id = $request->input('id');
         $status = $request->input('status');
+
         return $this->SectionCls->ChangeStatus($id, $status, $this->getBusinessId());
     }
 }

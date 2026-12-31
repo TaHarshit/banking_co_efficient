@@ -14,6 +14,7 @@ class PdfQuestionChatSessionsTest extends TestCase
     use RefreshDatabase;
 
     protected $user;
+
     protected $headers;
 
     protected function setUp(): void
@@ -46,12 +47,12 @@ class PdfQuestionChatSessionsTest extends TestCase
         $response->assertJsonStructure([
             'success',
             'session' => ['id', 'user_id', 'title', 'created_at', 'updated_at'],
-            'message'
+            'message',
         ]);
 
         $this->assertDatabaseHas('chat_sessions', [
             'user_id' => $this->user->id,
-            'title' => 'Custom Title'
+            'title' => 'Custom Title',
         ]);
     }
 
@@ -70,7 +71,7 @@ class PdfQuestionChatSessionsTest extends TestCase
             'answer' => 'Hi there',
             'suggestions' => [],
             'images' => [],
-            'reference_pages' => []
+            'reference_pages' => [],
         ]);
 
         $response = $this->actingAs($this->user, 'api')
@@ -78,12 +79,12 @@ class PdfQuestionChatSessionsTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertJsonCount(2, 'sessions');
-        
+
         $sessionsData = $response->json('sessions');
         // Ordered by updated_at desc (session 1 was updated last due to message save or we can check the names)
         $this->assertEquals('Session 1', $sessionsData[0]['title']);
         $this->assertEquals(1, $sessionsData[0]['messages_count']);
-        
+
         $this->assertEquals('Session 2', $sessionsData[1]['title']);
         $this->assertEquals(0, $sessionsData[1]['messages_count']);
     }
@@ -96,13 +97,13 @@ class PdfQuestionChatSessionsTest extends TestCase
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/pdf/sessions/rename', [
                 'chat_session_id' => $session->id,
-                'title' => 'New Title'
+                'title' => 'New Title',
             ], $this->headers);
 
         $response->assertStatus(200);
         $this->assertDatabaseHas('chat_sessions', [
             'id' => $session->id,
-            'title' => 'New Title'
+            'title' => 'New Title',
         ]);
     }
 
@@ -115,7 +116,7 @@ class PdfQuestionChatSessionsTest extends TestCase
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/pdf/sessions/rename', [
                 'chat_session_id' => $session->id,
-                'title' => 'Stolen Title'
+                'title' => 'Stolen Title',
             ], $this->headers);
 
         // Validation constraint prevents referencing other users' sessions
@@ -126,7 +127,7 @@ class PdfQuestionChatSessionsTest extends TestCase
     public function authenticated_user_can_delete_chat_session_and_messages()
     {
         $session = ChatSession::create(['user_id' => $this->user->id, 'title' => 'To Delete']);
-        
+
         ChatHistory::create([
             'user_id' => $this->user->id,
             'chat_session_id' => $session->id,
@@ -134,16 +135,16 @@ class PdfQuestionChatSessionsTest extends TestCase
             'answer' => 'Okay',
             'suggestions' => [],
             'images' => [],
-            'reference_pages' => []
+            'reference_pages' => [],
         ]);
 
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/pdf/sessions/delete', [
-                'chat_session_id' => $session->id
+                'chat_session_id' => $session->id,
             ], $this->headers);
 
         $response->assertStatus(200);
-        
+
         $this->assertDatabaseMissing('chat_sessions', ['id' => $session->id]);
         $this->assertDatabaseMissing('chat_histories', ['question' => 'Delete Me']);
     }
@@ -156,13 +157,13 @@ class PdfQuestionChatSessionsTest extends TestCase
                 'answer' => 'This is a mocked PDF answer',
                 'suggestions' => ['suggestion A', 'suggestion B'],
                 'images' => ['image.png'],
-                'reference_pages' => [2]
-            ], 200)
+                'reference_pages' => [2],
+            ], 200),
         ]);
 
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/pdf/ask', [
-                'question' => 'What is the coefficient of bank capital requirements?'
+                'question' => 'What is the coefficient of bank capital requirements?',
             ], $this->headers);
 
         $response->assertStatus(200);
@@ -174,23 +175,23 @@ class PdfQuestionChatSessionsTest extends TestCase
             'reference_pages',
             'chat_session_id',
             'chat_session_title',
-            'message'
+            'message',
         ]);
 
         $sessionId = $response->json('chat_session_id');
         $this->assertNotNull($sessionId);
-        
+
         // Title should be auto-generated from the question
         $this->assertDatabaseHas('chat_sessions', [
             'id' => $sessionId,
-            'title' => 'What is the coefficient of bank capital re...'
+            'title' => 'What is the coefficient of bank capital re...',
         ]);
 
         // Message should be saved in history and linked to session
         $this->assertDatabaseHas('chat_histories', [
             'chat_session_id' => $sessionId,
             'question' => 'What is the coefficient of bank capital requirements?',
-            'answer' => 'This is a mocked PDF answer'
+            'answer' => 'This is a mocked PDF answer',
         ]);
     }
 
@@ -207,14 +208,14 @@ class PdfQuestionChatSessionsTest extends TestCase
             'answer' => 'First answer',
             'suggestions' => [],
             'images' => [],
-            'reference_pages' => []
+            'reference_pages' => [],
         ]);
 
         // Mock HTTP for the FastAPI service.
         // We will assert that the history was correctly loaded from the database and passed to FastAPI.
         Http::fake(function ($request) {
             $body = json_decode($request->body(), true);
-            
+
             // Check that the history contains the past message
             if (isset($body['history']) && count($body['history']) === 2) {
                 if ($body['history'][0]['content'] === 'First question' && $body['history'][1]['content'] === 'First answer') {
@@ -222,7 +223,7 @@ class PdfQuestionChatSessionsTest extends TestCase
                         'answer' => 'Second answer with context',
                         'suggestions' => [],
                         'images' => [],
-                        'reference_pages' => []
+                        'reference_pages' => [],
                     ], 200);
                 }
             }
@@ -233,7 +234,7 @@ class PdfQuestionChatSessionsTest extends TestCase
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/pdf/ask', [
                 'chat_session_id' => $session->id,
-                'question' => 'Second question'
+                'question' => 'Second question',
             ], $this->headers);
 
         $response->assertStatus(200);
@@ -242,13 +243,13 @@ class PdfQuestionChatSessionsTest extends TestCase
         $this->assertDatabaseHas('chat_histories', [
             'chat_session_id' => $session->id,
             'question' => 'Second question',
-            'answer' => 'Second answer with context'
+            'answer' => 'Second answer with context',
         ]);
-        
+
         // Session title should not be renamed since it wasn't default 'New Chat'
         $this->assertDatabaseHas('chat_sessions', [
             'id' => $session->id,
-            'title' => 'Custom Chat'
+            'title' => 'Custom Chat',
         ]);
     }
 
@@ -266,7 +267,7 @@ class PdfQuestionChatSessionsTest extends TestCase
             'suggestions' => [],
             'images' => [],
             'reference_pages' => [],
-            'created_at' => now()->subMinutes(10)
+            'created_at' => now()->subMinutes(10),
         ]);
 
         $msg2 = ChatHistory::create([
@@ -277,7 +278,7 @@ class PdfQuestionChatSessionsTest extends TestCase
             'suggestions' => [],
             'images' => [],
             'reference_pages' => [],
-            'created_at' => now()->subMinutes(5)
+            'created_at' => now()->subMinutes(5),
         ]);
 
         $response = $this->actingAs($this->user, 'api')
@@ -285,7 +286,7 @@ class PdfQuestionChatSessionsTest extends TestCase
 
         $response->assertStatus(200);
         $historyData = $response->json('history.data');
-        
+
         $this->assertCount(2, $historyData);
         // Ascending chronological order within a session
         $this->assertEquals('Message 1', $historyData[0]['question']);
@@ -300,17 +301,17 @@ class PdfQuestionChatSessionsTest extends TestCase
                 'answer' => 'This is a mocked PDF answer',
                 'suggestions' => ['suggestion A', 'suggestion B'],
                 'images' => ['image.png'],
-                'reference_pages' => [2]
-            ], 200)
+                'reference_pages' => [2],
+            ], 200),
         ]);
 
         $headers = array_merge($this->headers, [
-            'Accept-Language' => 'fr'
+            'Accept-Language' => 'fr',
         ]);
 
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/pdf/ask', [
-                'question' => 'What is the coefficient of bank capital requirements?'
+                'question' => 'What is the coefficient of bank capital requirements?',
             ], $headers);
 
         $response->assertStatus(200);

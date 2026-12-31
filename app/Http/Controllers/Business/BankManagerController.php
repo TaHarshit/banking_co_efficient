@@ -36,8 +36,8 @@ class BankManagerController extends Controller
             $search = trim($request->search);
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('department', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('department', 'like', "%{$search}%");
             });
         }
 
@@ -82,20 +82,20 @@ class BankManagerController extends Controller
         $businessId = $this->getBusinessId();
 
         $request->validate([
-            'name'       => 'required|string|max:255',
-            'email'      => 'required|email|max:255|unique:bank_managers,email',
-            'phone'      => 'nullable|string|max:50',
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:bank_managers,email',
+            'phone' => 'nullable|string|max:50',
             'department' => 'nullable|string|max:255',
         ]);
 
         $manager = BankManager::create([
             'business_id' => $businessId,
-            'name'        => trim($request->name),
-            'email'       => strtolower(trim($request->email)),
-            'password'    => Hash::make(\Illuminate\Support\Str::random(24)),
-            'phone'       => $request->phone ? trim($request->phone) : null,
-            'department'  => $request->department ? trim($request->department) : null,
-            'status'      => 1,
+            'name' => trim($request->name),
+            'email' => strtolower(trim($request->email)),
+            'password' => Hash::make(\Illuminate\Support\Str::random(24)),
+            'phone' => $request->phone ? trim($request->phone) : null,
+            'department' => $request->department ? trim($request->department) : null,
+            'status' => 1,
         ]);
 
         $token = $manager->generatePasswordSetupToken();
@@ -106,7 +106,7 @@ class BankManagerController extends Controller
                 new \App\Mail\UserForgotPasswordMail($manager, $token, $setupLink)
             );
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to send manager invitation email: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Failed to send manager invitation email: '.$e->getMessage());
         }
 
         logBusinessActivity('Managers', 'Create', $manager->id, "Created bank manager and sent invitation link: {$manager->name} ({$manager->email})", null, $businessId);
@@ -126,11 +126,11 @@ class BankManagerController extends Controller
         $manager = BankManager::where('business_id', $businessId)->findOrFail($id);
 
         $request->validate([
-            'name'       => 'required|string|max:255',
-            'email'      => "required|email|max:255|unique:bank_managers,email,{$id},id",
-            'phone'      => 'nullable|string|max:50',
+            'name' => 'required|string|max:255',
+            'email' => "required|email|max:255|unique:bank_managers,email,{$id},id",
+            'phone' => 'nullable|string|max:50',
             'department' => 'nullable|string|max:255',
-            'status'     => 'nullable|in:0,1',
+            'status' => 'nullable|in:0,1',
         ]);
 
         $manager->name = trim($request->name);
@@ -171,7 +171,7 @@ class BankManagerController extends Controller
             Session::flash('message', __('messages.password_reset_link_sent') ?? 'Password reset link sent to the manager.');
             Session::flash('icon', 'success');
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to send manager reset link: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Failed to send manager reset link: '.$e->getMessage());
             Session::flash('message', __('messages.something_went_wrong') ?? 'Failed to send password reset link.');
             Session::flash('icon', 'error');
         }
@@ -187,7 +187,7 @@ class BankManagerController extends Controller
         $businessId = $this->getBusinessId();
 
         $request->validate([
-            'id'     => 'required|exists:bank_managers,id',
+            'id' => 'required|exists:bank_managers,id',
             'status' => 'required|in:0,1',
         ]);
 
@@ -195,7 +195,13 @@ class BankManagerController extends Controller
         $manager->status = (int) $request->status;
         $manager->save();
 
-        logBusinessActivity('Managers', 'Status', $manager->id, "Toggled bank manager status to " . ($manager->status == 1 ? 'Active' : 'Inactive'), null, $businessId);
+        if ((int) $manager->status === 1) {
+            \Illuminate\Support\Facades\Cache::forget("revoked_manager_{$manager->id}");
+        } else {
+            \Illuminate\Support\Facades\Cache::put("revoked_manager_{$manager->id}", true, now()->addDays(7));
+        }
+
+        logBusinessActivity('Managers', 'Status', $manager->id, 'Toggled bank manager status to '.($manager->status == 1 ? 'Active' : 'Inactive'), null, $businessId);
 
         return response()->json(['status' => 1]);
     }
@@ -211,6 +217,7 @@ class BankManagerController extends Controller
         $managerFullName = $manager->name;
 
         $manager->delete();
+        \Illuminate\Support\Facades\Cache::put("revoked_manager_{$id}", true, now()->addDays(7));
 
         $anonLabel = \App\Services\ActivityLogAnonymizer::anonymize($managerEmail, $managerFullName, (int) $id, (int) $id);
         logBusinessActivity('Managers', 'Delete', $id, "Deleted bank manager: {$anonLabel}", null, $businessId);
@@ -260,9 +267,10 @@ class BankManagerController extends Controller
             ->map(function ($user) use ($employeeMap) {
                 $emailKey = strtolower($user->email);
                 $isEmployee = $employeeMap->has($emailKey);
+
                 return [
                     'id' => $user->id,
-                    'name' => trim($user->name . ' ' . ($user->surname ?? '')),
+                    'name' => trim($user->name.' '.($user->surname ?? '')),
                     'email' => $user->email,
                     'department' => $isEmployee ? ($employeeMap->get($emailKey) ?: $user->department) : $user->department,
                     'source' => $isEmployee ? 'employee' : 'business_code',
@@ -290,7 +298,7 @@ class BankManagerController extends Controller
         $manager = BankManager::where('business_id', $businessId)->findOrFail($id);
 
         $request->validate([
-            'user_ids'   => 'nullable|array',
+            'user_ids' => 'nullable|array',
             'user_ids.*' => 'integer',
         ]);
 
@@ -310,7 +318,7 @@ class BankManagerController extends Controller
             'Managers',
             'AssignUsers',
             $manager->id,
-            "Updated assigned users for manager {$manager->name} ({$manager->email}): " . count($validUserIds) . " user(s)",
+            "Updated assigned users for manager {$manager->name} ({$manager->email}): ".count($validUserIds).' user(s)',
             null,
             $businessId
         );

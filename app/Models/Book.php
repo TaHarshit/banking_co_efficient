@@ -61,9 +61,9 @@ class Book extends Model
      */
     public static function generateDocumentId(string $lang = 'en'): string
     {
-        $prefix = 'BK-' . strtoupper($lang) . '-';
+        $prefix = 'BK-'.strtoupper($lang).'-';
         do {
-            $code = $prefix . strtoupper(Str::random(6));
+            $code = $prefix.strtoupper(Str::random(6));
         } while (self::where('document_id', $code)->exists());
 
         return $code;

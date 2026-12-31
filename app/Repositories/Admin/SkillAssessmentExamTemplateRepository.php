@@ -85,12 +85,14 @@ class SkillAssessmentExamTemplateRepository extends BaseRepository
             if ($template) {
                 logAdminActivity('Exam', 'Add', $template->id, "Added new exam: {$templateData['title']}", $templateData);
             }
+
             return $template;
         } else {
             $template = $this->model->find($id);
             if ($template) {
                 $template->update($templateData);
                 logAdminActivity('Exam', 'Update', $id, "Updated exam: {$templateData['title']}", $templateData);
+
                 return $template;
             }
 

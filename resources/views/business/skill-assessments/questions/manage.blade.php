@@ -203,7 +203,10 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary"
                         data-bs-dismiss="modal">{{ __('messages.cancel') }}</button>
-                    <a href="#" id="confirm_url" class="btn btn-danger">{{ __('messages.delete') }}</a>
+                    <form method="POST" action="" id="confirm_action_form" class="d-inline">
+                        @csrf
+                        <button type="submit" class="btn btn-danger">{{ __('messages.delete') }}</button>
+                    </form>
                 </div>
             </div>
         </div>
@@ -214,7 +217,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
         function showConfirmToast(url) {
-            $('#confirm_url').attr('href', url);
+            $('#confirm_action_form').attr('action', url);
             $('#confirmModal').modal('show');
         }
 
@@ -230,8 +233,16 @@
                 cancelButtonText: '{{ __('messages.cancel') ?? 'Cancel' }}'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    window.location.href =
-                        '{{ route('business.skill-assessment.questions.delete-all', $section->id) }}';
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = '{{ route('business.skill-assessment.questions.delete-all', $section->id) }}';
+                    const token = document.createElement('input');
+                    token.type = 'hidden';
+                    token.name = '_token';
+                    token.value = '{{ csrf_token() }}';
+                    form.appendChild(token);
+                    document.body.appendChild(form);
+                    form.submit();
                 }
             });
         }

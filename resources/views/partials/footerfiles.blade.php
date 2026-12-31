@@ -13,27 +13,37 @@
     <script src="{{ url('assets/vendor/notifIt/notifIt.min.js') }}"></script>
     @yield('pagewisescript')
     <script>
+        function escapeHtml(text) {
+            return String(text ?? '').replace(/[&<>"']/g, function(m) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+            });
+        }
+
         function NotifMsg(message, icon, type) {
             notif({
-                msg: "<b>" + type + "</b> : " + message,
+                msg: "<b>" + escapeHtml(type) + "</b> : " + escapeHtml(message),
                 type: icon,
                 position: "right",
-                // width:'all',
-                // height: 100,
                 autohide: false
             });
         }
         $(document).ready(function(e) {
-            var icon = "{{ Session::get('icon', 'success') }}",
-                message = "{{ Session::get('message') }}",
-                type = "{{ ucfirst(Session::get('icon', 'success')) }}";
-            if (message != "") {
+            var icon = @json(Session::get('icon', 'success')),
+                message = @json(Session::get('message')),
+                type = @json(ucfirst((string) Session::get('icon', 'success')));
+            if (message && message !== "") {
                 NotifMsg(message, icon, type);
             }
         });
 
-        function showConfirmToast(url) {
-            $('#confirm_url').attr('href', url);
+        function showConfirmToast(url, method = 'POST') {
+            var form = $('#confirm_action_form');
+            if (form.length) {
+                form.attr('action', url);
+                $('#confirm_action_method').val(method);
+            } else {
+                $('#confirm_url').attr('href', url);
+            }
             $('#confirmModal').modal('show');
         }
     </script>

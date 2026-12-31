@@ -2,14 +2,15 @@
 
 namespace App\Classes\Admin;
 
-use Illuminate\Support\Facades\Session;
-use App\Repositories\Admin\SkillAssessmentSectionRepository;
 use App\Repositories\Admin\SkillAssessmentQuestionRepository;
+use App\Repositories\Admin\SkillAssessmentSectionRepository;
 use Exception;
+use Illuminate\Support\Facades\Session;
 
 class SkillAssessmentSectionCls
 {
     protected $SectionRep;
+
     protected $QuestionRep;
 
     public function __construct(SkillAssessmentSectionRepository $SectionRep, SkillAssessmentQuestionRepository $QuestionRep)
@@ -83,6 +84,7 @@ class SkillAssessmentSectionCls
                     Session::flash('success', 'Skill assessment section updated successfully!');
                 } else {
                     Session::flash('error', 'Skill assessment section not found!');
+
                     return redirect()->route('manageskillassessmentsections');
                 }
             }
@@ -92,9 +94,11 @@ class SkillAssessmentSectionCls
             if ($examTemplateId) {
                 return redirect()->route('manageskillassessmentsections', ['exam_template_id' => $examTemplateId]);
             }
+
             return redirect()->route('manageskillassessmentsections');
         } catch (Exception $e) {
-            Session::flash('error', 'Something went wrong: ' . $e->getMessage());
+            Session::flash('error', 'Something went wrong: '.$e->getMessage());
+
             return redirect()->back()->withInput();
         }
     }
@@ -111,9 +115,11 @@ class SkillAssessmentSectionCls
             } else {
                 Session::flash('error', 'Skill assessment section not found!');
             }
+
             return redirect()->route('manageskillassessmentsections');
         } catch (Exception $e) {
-            Session::flash('error', 'Cannot delete section: ' . $e->getMessage());
+            Session::flash('error', 'Cannot delete section: '.$e->getMessage());
+
             return redirect()->route('manageskillassessmentsections');
         }
     }
@@ -125,6 +131,7 @@ class SkillAssessmentSectionCls
     {
         try {
             $result = $this->SectionRep->UpdateOrder($orderedIds);
+
             return $result;
         } catch (Exception $e) {
             return false;
@@ -138,6 +145,7 @@ class SkillAssessmentSectionCls
     {
         try {
             $result = $this->SectionRep->ChangeStatus($id, $status);
+
             return $result ? 1 : 0;
         } catch (Exception $e) {
             return 0;
@@ -164,11 +172,11 @@ class SkillAssessmentSectionCls
         try {
             $sections = $this->SectionRep->GetAllSections();
 
-            $filename = "skill_assessment_sections_" . date('Y-m-d_H-i-s') . ".xlsx";
+            $filename = 'skill_assessment_sections_'.date('Y-m-d_H-i-s').'.xlsx';
 
             $headers = [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             ];
 
             // Create CSV content
@@ -188,7 +196,8 @@ class SkillAssessmentSectionCls
 
             return response()->make($csvContent, 200, $headers);
         } catch (Exception $e) {
-            Session::flash('error', 'Export failed: ' . $e->getMessage());
+            Session::flash('error', 'Export failed: '.$e->getMessage());
+
             return redirect()->back();
         }
     }
@@ -208,7 +217,7 @@ class SkillAssessmentSectionCls
             $importedCount = 0;
             $errors = [];
 
-            while (($row = fgetcsv($fileHandle)) !== FALSE) {
+            while (($row = fgetcsv($fileHandle)) !== false) {
                 try {
                     $data = [
                         'title' => $row[1] ?? '',
@@ -220,7 +229,7 @@ class SkillAssessmentSectionCls
                     $this->SectionRep->StoreSection($data);
                     $importedCount++;
                 } catch (Exception $e) {
-                    $errors[] = "Row " . ($importedCount + 2) . ": " . $e->getMessage();
+                    $errors[] = 'Row '.($importedCount + 2).': '.$e->getMessage();
                 }
             }
 
@@ -230,13 +239,14 @@ class SkillAssessmentSectionCls
                 Session::flash('success', "Successfully imported {$importedCount} sections!");
             }
 
-            if (!empty($errors)) {
-                Session::flash('warning', 'Some rows had errors: ' . implode('; ', array_slice($errors, 0, 3)));
+            if (! empty($errors)) {
+                Session::flash('warning', 'Some rows had errors: '.implode('; ', array_slice($errors, 0, 3)));
             }
 
             return redirect()->route('manageskillassessmentsections');
         } catch (Exception $e) {
-            Session::flash('error', 'Import failed: ' . $e->getMessage());
+            Session::flash('error', 'Import failed: '.$e->getMessage());
+
             return redirect()->back();
         }
     }

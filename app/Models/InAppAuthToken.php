@@ -13,6 +13,14 @@ class InAppAuthToken extends Model
         'access_token',
         'refresh_token',
         'identifier',
-        'token_expiry_time'
+        'token_expiry_time',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'access_token' => 'encrypted',
+            'refresh_token' => 'encrypted',
+        ];
+    }
 }

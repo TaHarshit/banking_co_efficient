@@ -25,4 +25,3 @@ class CoachingTopic extends Model
         ];
     }
 }
-

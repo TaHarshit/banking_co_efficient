@@ -19,7 +19,11 @@
                     {{ __('messages.delete_confirmation') }}
                 </div>
                 <div class="modal-footer">
-                    <a href="" class="btn btn-primary" id="confirm_url">{{ __('messages.confirm') }}</a>
+                    <form method="POST" action="" id="confirm_action_form" style="display: inline;">
+                        @csrf
+                        <input type="hidden" name="_method" id="confirm_action_method" value="POST">
+                        <button type="submit" class="btn btn-primary" id="confirm_submit_btn">{{ __('messages.confirm') }}</button>
+                    </form>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ __('messages.cancel') }}</button>
                 </div>
             </div>

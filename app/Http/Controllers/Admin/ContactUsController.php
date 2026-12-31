@@ -32,16 +32,16 @@ class ContactUsController extends Controller
         ]);
     }
 
-
     /**
      * View a single contact request.
      */
     public function ViewContact($id)
     {
         $contact = $this->ContactUsCls->GetContact($id);
-        if (!$contact) {
+        if (! $contact) {
             return redirect()->route('managecontacts');
         }
+
         return view('contacts.view', ['contact' => $contact, 'page_name' => 'View Contact']);
     }
 

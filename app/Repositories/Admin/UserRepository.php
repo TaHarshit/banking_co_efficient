@@ -115,6 +115,18 @@ class UserRepository extends BaseRepository
     {
         $update = $this->model->where('id', $id)->update(['status' => $status]);
         if ($update) {
+            $isActive = in_array($status, [1, '1', 'active'], true);
+            if ($isActive) {
+                \Illuminate\Support\Facades\Cache::forget("revoked_user_{$id}");
+            } else {
+                \Illuminate\Support\Facades\Cache::put("revoked_user_{$id}", true, now()->addDays(7));
+                $this->model->where('id', $id)->update(['api_token' => null]);
+                $user = $this->model->find($id);
+                if ($user) {
+                    $user->tokens()->delete();
+                }
+                \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $id)->delete();
+            }
             logAdminActivity('User', 'Status Change', $id, "Changed user status to: $status");
         }
 
@@ -128,38 +140,16 @@ class UserRepository extends BaseRepository
             return false;
         }
 
-        $name = "$user->name $user->surname";
-
-        // Remove the associated employee record to free up the business quota
-        if ($user->business_id) {
-            \App\Models\Employee::where('business_id', $user->business_id)
-                ->where('email', strtolower($user->email))
-                ->delete();
-        }
-
-        // Delete physical profile image from storage if exists
-        if (! empty($user->profile_image) && \Illuminate\Support\Facades\Storage::exists('public/profile_image/'.$user->profile_image)) {
-            \Illuminate\Support\Facades\Storage::delete('public/profile_image/'.$user->profile_image);
-        }
-
-        // Invalidate sessions and personal access tokens
-        \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $id)->delete();
-        $user->tokens()->delete();
-
-        $email = $user->email;
         $isAdmin = ((string) $user->user_type === '1' || strtolower((string) $user->user_type) === 'admin');
-        $delete = $this->model->where('id', $id)->delete();
-        if ($delete) {
-            $anonLabel = \App\Services\ActivityLogAnonymizer::anonymize(
-                $email,
-                trim($name),
-                (int) $id,
-                $isAdmin ? (int) $id : null
-            );
-            logAdminActivity('User', 'Delete', $id, "Deleted user: {$anonLabel}");
-        }
+        $anonLabel = app(\App\Services\GdprErasureService::class)->eraseUserData(
+            $user,
+            $isAdmin ? (int) $id : null,
+            true
+        );
 
-        return $delete;
+        logAdminActivity('User', 'Delete', $id, "Deleted user: {$anonLabel}");
+
+        return true;
     }
 
     public function changePassword($password, $id)

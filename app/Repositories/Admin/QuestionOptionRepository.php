@@ -57,6 +57,7 @@ class QuestionOptionRepository extends BaseRepository
 
         if ($id > 0) {
             $this->model->where('id', $id)->update($optionData);
+
             return $this->model->find($id);
         } else {
             return $this->model->create($optionData);

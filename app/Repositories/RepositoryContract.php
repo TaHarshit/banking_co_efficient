@@ -15,7 +15,7 @@ interface RepositoryContract
 
     public function createMultiple(array $data);
 
-    //public function delete();
+    // public function delete();
 
     public function deleteById($id);
 
@@ -23,7 +23,7 @@ interface RepositoryContract
 
     public function first(array $columns = ['*']);
 
-    //public function get(array $columns = ['*']);
+    // public function get(array $columns = ['*']);
 
     public function getById($id, array $columns = ['*']);
 

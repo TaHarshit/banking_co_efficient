@@ -12,22 +12,41 @@ class ActivityLogAnonymizer
      */
     public static function anonymousLabel(?string $email = null, ?int $id = null): string
     {
-        $seed = strtolower(trim((string) $email)) . '|' . ($id ?? '');
+        $seed = strtolower(trim((string) $email)).'|'.($id ?? '');
 
-        return 'Deleted User #' . substr(hash('sha256', $seed), 0, 8);
+        return 'Deleted User #'.substr(hash('sha256', $seed), 0, 8);
     }
 
     /**
-     * Replace personal details (name, email) of a deleted user across admin and business activity logs.
+     * Replace personal details (name, email, phone) of a deleted user across admin and business activity logs.
      */
-    public static function anonymize(?string $email, ?string $fullName = null, ?int $id = null, ?int $actorId = null): string
-    {
+    public static function anonymize(
+        ?string $email,
+        ?string $fullName = null,
+        ?int $id = null,
+        ?int $actorId = null,
+        ?string $phone = null
+    ): string {
         $anonLabel = static::anonymousLabel($email, $id);
-        $needles = array_values(array_unique(array_filter([
+        $rawCandidates = [
             $email ? trim($email) : null,
             $email ? strtolower(trim($email)) : null,
             $fullName ? trim($fullName) : null,
-        ], fn ($v) => $v !== null && mb_strlen($v) >= 3)));
+            $phone ? trim($phone) : null,
+        ];
+
+        $needles = [];
+        foreach ($rawCandidates as $candidate) {
+            if ($candidate === null || mb_strlen($candidate) < 3) {
+                continue;
+            }
+            $needles[] = $candidate;
+            $jsonEscaped = trim((string) json_encode($candidate, JSON_UNESCAPED_SLASHES), '"');
+            if ($jsonEscaped !== '' && $jsonEscaped !== $candidate) {
+                $needles[] = $jsonEscaped;
+            }
+        }
+        $needles = array_values(array_unique($needles));
 
         if (empty($needles) && $actorId === null) {
             return $anonLabel;
@@ -35,7 +54,7 @@ class ActivityLogAnonymizer
 
         // 1. Anonymize AdminActivityLog
         $adminQuery = AdminActivityLog::query();
-        $adminQuery->where(function ($q) use ($needles, $actorId) {
+        $adminQuery->where(function ($q) use ($needles, $actorId): void {
             if ($actorId !== null) {
                 $q->orWhere('admin_id', $actorId);
             }
@@ -45,12 +64,13 @@ class ActivityLogAnonymizer
             }
         });
 
-        $adminQuery->chunkById(200, function ($logs) use ($needles, $anonLabel, $actorId) {
+        $adminQuery->chunkById(200, function ($logs) use ($needles, $anonLabel, $actorId): void {
             foreach ($logs as $log) {
                 $changed = false;
 
                 if ($actorId !== null && (int) $log->admin_id === $actorId) {
                     $log->admin_id = null;
+                    $log->ip_address = null;
                     $changed = true;
                 }
 
@@ -78,7 +98,7 @@ class ActivityLogAnonymizer
 
         // 2. Anonymize BusinessActivityLog
         $businessQuery = BusinessActivityLog::query();
-        $businessQuery->where(function ($q) use ($needles, $actorId) {
+        $businessQuery->where(function ($q) use ($needles, $actorId): void {
             if ($actorId !== null) {
                 $q->orWhere('actor_id', $actorId);
             }
@@ -89,13 +109,14 @@ class ActivityLogAnonymizer
             }
         });
 
-        $businessQuery->chunkById(200, function ($logs) use ($needles, $anonLabel, $actorId) {
+        $businessQuery->chunkById(200, function ($logs) use ($needles, $anonLabel, $actorId): void {
             foreach ($logs as $log) {
                 $changed = false;
 
                 if ($actorId !== null && (int) $log->actor_id === $actorId) {
                     $log->actor_id = null;
                     $log->actor_name = $anonLabel;
+                    $log->ip_address = null;
                     $changed = true;
                 } elseif (! empty($log->actor_name) && str_ireplace($needles, $anonLabel, $log->actor_name) !== $log->actor_name) {
                     $log->actor_name = $anonLabel;
@@ -142,4 +163,3 @@ class ActivityLogAnonymizer
         return $data;
     }
 }
-

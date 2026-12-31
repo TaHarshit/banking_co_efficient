@@ -30,7 +30,7 @@ class SkillAssessmentExamController extends Controller
      */
     private function getScopedManagerUserIds(int $businessId): ?array
     {
-        if (!$this->isManager()) {
+        if (! $this->isManager()) {
             return null;
         }
 
@@ -40,6 +40,7 @@ class SkillAssessmentExamController extends Controller
         }
 
         $manager = BankManager::where('business_id', $businessId)->find($managerId);
+
         return $manager ? $manager->assignedUserIds() : [];
     }
 
@@ -132,9 +133,9 @@ class SkillAssessmentExamController extends Controller
             ->get();
 
         $examTemplates = SkillAssessmentExamTemplate::where(function ($q) use ($businessId) {
-                $q->where('business_id', $businessId)
-                    ->orWhereNull('business_id');
-            })
+            $q->where('business_id', $businessId)
+                ->orWhereNull('business_id');
+        })
             ->where('is_active', true)
             ->orderBy('title')
             ->get();
@@ -153,22 +154,22 @@ class SkillAssessmentExamController extends Controller
             'user',
             'section',
             'examTemplate',
-            'answers.question.options'
+            'answers.question.options',
         ])
-        ->where(function ($q) use ($businessId) {
-            $q->whereHas('user', function ($sub) use ($businessId) {
-                $sub->where('business_id', $businessId);
-            })->orWhereHas('examTemplate', function ($sub) use ($businessId) {
-                $sub->where('business_id', $businessId);
-            });
-        })
-        ->findOrFail($id);
+            ->where(function ($q) use ($businessId) {
+                $q->whereHas('user', function ($sub) use ($businessId) {
+                    $sub->where('business_id', $businessId);
+                })->orWhereHas('examTemplate', function ($sub) use ($businessId) {
+                    $sub->where('business_id', $businessId);
+                });
+            })
+            ->findOrFail($id);
 
         $isManager = $this->isManager();
         $assignedUserIds = $this->getScopedManagerUserIds($businessId);
 
         if ($assignedUserIds !== null) {
-            if (empty($assignedUserIds) || !in_array((int) $exam->user_id, $assignedUserIds, true)) {
+            if (empty($assignedUserIds) || ! in_array((int) $exam->user_id, $assignedUserIds, true)) {
                 abort(403, __('messages.access_restricted_admin_only') ?? 'Access restricted.');
             }
 
@@ -191,7 +192,7 @@ class SkillAssessmentExamController extends Controller
     {
         $request->validate([
             'answer_id' => 'required|exists:skill_assessment_exam_answers,id',
-            'score' => 'required|numeric|min:0',
+            'score' => 'required|numeric|min:0|max:100',
         ]);
 
         $businessId = $this->getBusinessId();
@@ -209,19 +210,19 @@ class SkillAssessmentExamController extends Controller
 
         $assignedUserIds = $this->getScopedManagerUserIds($businessId);
         if ($assignedUserIds !== null) {
-            if (empty($assignedUserIds) || !in_array((int) optional($answer->exam)->user_id, $assignedUserIds, true)) {
+            if (empty($assignedUserIds) || ! in_array((int) optional($answer->exam)->user_id, $assignedUserIds, true)) {
                 return response()->json([
                     'success' => false,
                     'message' => __('messages.access_restricted_admin_only') ?? 'Access restricted.',
                 ], 403);
             }
+        }
 
-            if (optional($answer->question)->question_type !== 'open_text') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Only open text questions can be scored.',
-                ], 403);
-            }
+        if (optional($answer->question)->question_type !== 'open_text') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only open text questions can be manually scored.',
+            ], 403);
         }
 
         $answer->score = $request->score;

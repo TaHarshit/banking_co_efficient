@@ -5,7 +5,6 @@ namespace Tests\Feature\Api;
 use App\Models\Book;
 use App\Models\BookAccessLog;
 use App\Models\User;
-use App\Services\PdfSecurityService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
@@ -16,8 +15,11 @@ class SecureBookPdfTest extends TestCase
     use RefreshDatabase;
 
     protected User $user;
+
     protected array $headers;
+
     protected Book $bookEn;
+
     protected Book $bookFr;
 
     protected function setUp(): void
@@ -38,20 +40,20 @@ class SecureBookPdfTest extends TestCase
 
         // Create sample test PDFs in private storage
         $testDir = storage_path('app/private/books');
-        if (!File::exists($testDir)) {
+        if (! File::exists($testDir)) {
             File::makeDirectory($testDir, 0755, true);
         }
 
         $dummyPdfEn = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
         $dummyPdfFr = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
 
-        $enPath = $testDir . DIRECTORY_SEPARATOR . 'book_en.pdf';
-        $frPath = $testDir . DIRECTORY_SEPARATOR . 'book_fr.pdf';
+        $enPath = $testDir.DIRECTORY_SEPARATOR.'book_en.pdf';
+        $frPath = $testDir.DIRECTORY_SEPARATOR.'book_fr.pdf';
 
-        if (!File::exists($enPath)) {
+        if (! File::exists($enPath)) {
             File::put($enPath, $dummyPdfEn);
         }
-        if (!File::exists($frPath)) {
+        if (! File::exists($frPath)) {
             File::put($frPath, $dummyPdfFr);
         }
 
@@ -157,8 +159,8 @@ class SecureBookPdfTest extends TestCase
         $pdfContent = $response->getContent();
         $this->assertStringContainsString('/Keywords', $pdfContent);
         $this->assertStringContainsString($token, $pdfContent);
-        $this->assertStringContainsString('UID:' . $this->user->id, $pdfContent);
-        $this->assertStringContainsString('DocID:' . $this->bookFr->document_id, $pdfContent);
+        $this->assertStringContainsString('UID:'.$this->user->id, $pdfContent);
+        $this->assertStringContainsString('DocID:'.$this->bookFr->document_id, $pdfContent);
     }
 
     /** @test */
@@ -171,7 +173,7 @@ class SecureBookPdfTest extends TestCase
     /** @test */
     public function expired_session_token_is_rejected(): void
     {
-        $token = 'BK-TEST-U' . $this->user->id . '-EXPIRED';
+        $token = 'BK-TEST-U'.$this->user->id.'-EXPIRED';
 
         BookAccessLog::create([
             'user_id' => $this->user->id,

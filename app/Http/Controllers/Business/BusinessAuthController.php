@@ -7,13 +7,13 @@ use App\Http\Controllers\Controller;
 use App\Repositories\Admin\BusinessRepository;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\DailyMail;
+use Illuminate\Support\Facades\Session;
 
 class BusinessAuthController extends Controller
 {
     protected $BusinessCls;
+
     protected $BusinessRep;
 
     public function __construct(BusinessCls $BusinessCls, BusinessRepository $BusinessRep)
@@ -26,9 +26,10 @@ class BusinessAuthController extends Controller
     {
         $business = $this->BusinessRep->GetBusinessByToken($token);
 
-        if (!$business) {
+        if (! $business) {
             Session::flash('message', 'Invalid or expired password setup link');
             Session::flash('icon', 'error');
+
             return redirect()->route('business.login');
         }
 
@@ -47,10 +48,12 @@ class BusinessAuthController extends Controller
         if ($result['success']) {
             Session::flash('message', 'Password set up successfully! You can now login.');
             Session::flash('icon', 'success');
+
             return redirect()->route('business.login');
         } else {
             Session::flash('message', $result['message']);
             Session::flash('icon', 'error');
+
             return back();
         }
     }
@@ -62,9 +65,10 @@ class BusinessAuthController extends Controller
             ->where('password_setup_expires_at', '>', now())
             ->first();
 
-        if (!$manager) {
+        if (! $manager) {
             Session::flash('message', 'Invalid or expired password setup link');
             Session::flash('icon', 'error');
+
             return redirect()->route('business.login');
         }
 
@@ -83,9 +87,10 @@ class BusinessAuthController extends Controller
             ->where('password_setup_expires_at', '>', now())
             ->first();
 
-        if (!$manager) {
+        if (! $manager) {
             Session::flash('message', 'Invalid or expired password setup link');
             Session::flash('icon', 'error');
+
             return redirect()->route('business.login');
         }
 
@@ -94,6 +99,7 @@ class BusinessAuthController extends Controller
 
         Session::flash('message', 'Password set up successfully! You can now login.');
         Session::flash('icon', 'success');
+
         return redirect()->route('business.login');
     }
 
@@ -103,8 +109,10 @@ class BusinessAuthController extends Controller
             if (session('business_role') === 'manager') {
                 return redirect()->route('business.skill-assessment.exam-results');
             }
+
             return redirect()->route('business.dashboard');
         }
+
         return view('business.login');
     }
 
@@ -119,21 +127,18 @@ class BusinessAuthController extends Controller
             'email' => 'required|email',
         ]);
 
-        $business = $this->BusinessRep->GetBusinessByEmail($request->email);
+        $business = $this->BusinessRep->GetBusinessByEmail(strtolower(trim((string) $request->email)));
 
-        if (!$business) {
-            Session::flash('message', 'No business found with that email');
-            Session::flash('icon', 'error');
-            return back()->withInput();
+        if ($business) {
+            $token = $business->generatePasswordSetupToken();
+
+            $reset_link = route('business.password.setup', ['token' => $token]);
+            Mail::to($business->email)->send(new \App\Mail\UserForgotPasswordMail($business, $token, $reset_link));
         }
 
-        $token = $business->generatePasswordSetupToken();
-
-        $reset_link = route('business.password.setup', ['token' => $token]);
-        Mail::to($business->email)->send(new \App\Mail\UserForgotPasswordMail($business, $token, $reset_link));
-
-        Session::flash('message', 'Password reset link sent to your email');
+        Session::flash('message', 'If an account exists for that email, a password reset link has been sent.');
         Session::flash('icon', 'success');
+
         return redirect()->route('business.login');
     }
 
@@ -151,10 +156,12 @@ class BusinessAuthController extends Controller
             if (session('business_role') === 'manager') {
                 return redirect()->route('business.skill-assessment.exam-results');
             }
+
             return redirect()->route('business.dashboard');
         } else {
             Session::flash('message', $result['message']);
             Session::flash('icon', 'error');
+
             return back()->withInput();
         }
     }
@@ -170,12 +177,14 @@ class BusinessAuthController extends Controller
 
             Session::flash('message', __('messages.switched_back_to_admin'));
             Session::flash('icon', 'success');
+
             return redirect()->route('managebusinesses');
         }
 
         Auth::guard('business')->logout();
         Session::flash('message', 'Logged out successfully');
         Session::flash('icon', 'success');
+
         return redirect()->route('business.login');
     }
 
@@ -190,6 +199,7 @@ class BusinessAuthController extends Controller
 
             Session::flash('message', __('messages.switched_back_to_admin'));
             Session::flash('icon', 'success');
+
             return redirect()->route('managebusinesses');
         }
 

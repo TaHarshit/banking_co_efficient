@@ -58,6 +58,7 @@ class Section extends Model
     public function getTitleAttribute()
     {
         $locale = app()->getLocale();
+
         return $locale === 'fr' ? $this->title_fr : $this->title_en;
     }
 
@@ -67,6 +68,7 @@ class Section extends Model
     public function getSubtitleAttribute()
     {
         $locale = app()->getLocale();
+
         return $locale === 'fr' ? $this->subtitle_fr : $this->subtitle_en;
     }
 
@@ -76,6 +78,7 @@ class Section extends Model
     public function getHeaderAttribute()
     {
         $locale = app()->getLocale();
+
         return $locale === 'fr' ? $this->header_fr : $this->header_en;
     }
 }

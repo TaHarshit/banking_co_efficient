@@ -32,7 +32,7 @@ class BusinessDashboardController extends Controller
         $recentUsers = $business->users()->latest()->take(5)->get();
 
         // Dynamic seat values from business subscription & quota
-        $totalSeats = (int)($business->user_quota ?? 0);
+        $totalSeats = (int) ($business->user_quota ?? 0);
         $usedSeats = $business->getUsedQuota();
         $seatsRemaining = $business->getRemainingQuota();
         $isSubscriptionActive = $business->isSubscriptionActive();
@@ -44,10 +44,10 @@ class BusinessDashboardController extends Controller
         $exam_template_id = $request->query('exam_template_id');
 
         // Load templates relevant to this business: templates that belong to this business OR global templates (business_id NULL)
-        $all_templates = \App\Models\SkillAssessmentExamTemplate::where(function($q) use ($business) {
-                $q->where('business_id', $business->id)
-                  ->orWhereNull('business_id');
-            })
+        $all_templates = \App\Models\SkillAssessmentExamTemplate::where(function ($q) use ($business) {
+            $q->where('business_id', $business->id)
+                ->orWhereNull('business_id');
+        })
             ->where('is_active', true)
             ->orderBy('title')
             ->get();
@@ -66,8 +66,13 @@ class BusinessDashboardController extends Controller
 
         // Filter exam templates by selected type: global => business_id NULL, business => only templates for this business
         $exam_templates = $all_templates->filter(function ($t) use ($selected_exam_type, $business) {
-            if (!$selected_exam_type) return true;
-            if ($selected_exam_type === 'global') return !$t->business_id;
+            if (! $selected_exam_type) {
+                return true;
+            }
+            if ($selected_exam_type === 'global') {
+                return ! $t->business_id;
+            }
+
             return $t->business_id == $business->id;
         })->pluck('title', 'id')->toArray();
 
@@ -102,13 +107,14 @@ class BusinessDashboardController extends Controller
             'exam_templates' => $exam_templates,
             'exam_types' => $exam_types,
             'selected_exam_template' => $exam_template_id,
-            'selected_exam_type' => $selected_exam_type
+            'selected_exam_type' => $selected_exam_type,
         ]);
     }
 
     public function Profile()
     {
         $business = Auth::guard('business')->user();
+
         return view('business.profile', ['business' => $business, 'page_name' => 'Profile']);
     }
 

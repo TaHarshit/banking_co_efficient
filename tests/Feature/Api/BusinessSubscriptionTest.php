@@ -35,8 +35,8 @@ class BusinessSubscriptionTest extends TestCase
         $suffix = uniqid();
 
         return User::create(array_merge([
-            'name' => 'Test User ' . $suffix,
-            'username' => 'user_' . $suffix,
+            'name' => 'Test User '.$suffix,
+            'username' => 'user_'.$suffix,
             'email' => "user_{$suffix}@example.com",
             'password' => bcrypt('password'),
             'status' => 'active',
@@ -55,7 +55,7 @@ class BusinessSubscriptionTest extends TestCase
 
         $business = Business::create([
             'name' => 'Acme Bank',
-            'email' => 'acme_' . uniqid() . '@example.com',
+            'email' => 'acme_'.uniqid().'@example.com',
             'status' => 1,
             'plan_id' => $plan->id,
             'subscription_start_date' => $startDate,
@@ -95,7 +95,7 @@ class BusinessSubscriptionTest extends TestCase
         $caseA = ClientCase::create([
             'user_id' => $userA->id,
             'client_alias' => 'Client A',
-            'case_reference' => 'CASE-' . uniqid(),
+            'case_reference' => 'CASE-'.uniqid(),
             'context_overview' => 'ctx',
             'ai_analysis' => ['summary' => 'ok'],
         ]);
@@ -125,7 +125,7 @@ class BusinessSubscriptionTest extends TestCase
 
         $business = Business::create([
             'name' => 'Expired Corp',
-            'email' => 'exp_' . uniqid() . '@example.com',
+            'email' => 'exp_'.uniqid().'@example.com',
             'status' => 1,
             'plan_id' => $plan->id,
             'subscription_start_date' => now()->subYear(),
@@ -164,7 +164,7 @@ class BusinessSubscriptionTest extends TestCase
         $plan = Plans::where('plan_slug', 'pro_annual')->first();
         $repo = app(BusinessRepository::class);
 
-        $email = 'b2b_' . uniqid() . '@example.com';
+        $email = 'b2b_'.uniqid().'@example.com';
         $business = $repo->StoreBusiness(
             'B2B Org',
             $email,
@@ -244,4 +244,3 @@ class BusinessSubscriptionTest extends TestCase
         $this->assertEquals(0, $business->questions_used);
     }
 }
-

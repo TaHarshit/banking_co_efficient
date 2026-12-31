@@ -156,14 +156,16 @@ class UserController extends Controller
 
     public function updateProfile(Request $request)
     {
+        $userId = Auth::id();
 
         $validatedData = $request->validate([
             'name' => 'required|max:100',
             'surname' => 'required|max:100',
-            'username' => 'nullable|max:100|unique:users,username'.($request->id ? ",$request->id,id" : ''),
+            'username' => 'nullable|max:100|unique:users,username,'.$userId.',id',
             'phone_no' => 'nullable|max:20',
-            'email' => 'required|email|max:255|unique:users,email'.($request->id ? ",$request->id,id" : ',NULL,id'),
-            'password' => $request->id <= 0 ? 'required|' : '|'.'max:255',
+            'email' => 'required|email|max:255|unique:users,email,'.$userId.',id',
+            'password' => 'nullable|string|min:12|max:255',
+            'profile_image' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
             'job_title' => 'nullable|max:255',
             'institution' => 'nullable|max:255',
             'department' => 'nullable|max:255',
@@ -171,7 +173,7 @@ class UserController extends Controller
         ]);
         $image = $request->file('profile_image');
 
-        return $this->UserCls->updateProfile($request, $image, $request->id);
+        return $this->UserCls->updateProfile($request, $image, $userId);
     }
 
     public function ManageUsers(Request $request)
@@ -269,7 +271,7 @@ class UserController extends Controller
             \Illuminate\Support\Facades\Session::flash('message', __('messages.password_reset_link_sent') ?? 'Password reset link sent to the user.');
             \Illuminate\Support\Facades\Session::flash('icon', 'success');
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to send user reset link: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Failed to send user reset link: '.$e->getMessage());
             \Illuminate\Support\Facades\Session::flash('message', __('messages.something_went_wrong') ?? 'Failed to send password reset link.');
             \Illuminate\Support\Facades\Session::flash('icon', 'error');
         }

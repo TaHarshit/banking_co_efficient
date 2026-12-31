@@ -61,6 +61,7 @@ class ClientCase extends Model
         if ($latestJob) {
             return $latestJob->status;
         }
+
         return ! empty($this->ai_analysis) ? 'completed' : 'not_started';
     }
 
@@ -70,6 +71,7 @@ class ClientCase extends Model
         if ($latestJob) {
             return $latestJob->status;
         }
+
         return ! empty($this->action_plan) ? 'completed' : 'not_started';
     }
 }

@@ -27,7 +27,7 @@ class BankIsolationTest extends TestCase
     {
         return Business::create([
             'name' => $name,
-            'email' => strtolower($code) . '@example.com',
+            'email' => strtolower($code).'@example.com',
             'password' => Hash::make('BankPass123456!'),
             'business_code' => $code,
             'status' => 1,
@@ -78,7 +78,7 @@ class BankIsolationTest extends TestCase
         $this->assertSame('Beta Employee', $employeeB->fresh()->name);
 
         $this->actingAs($bankA, 'business')->withSession($session)
-            ->get(route('business.employees.delete', $employeeB->id));
+            ->post(route('business.employees.delete', $employeeB->id));
         $this->assertDatabaseHas('employees', ['id' => $employeeB->id]);
 
         // Managers: Update, SendResetLink, ResetMfa, Delete
@@ -99,17 +99,17 @@ class BankIsolationTest extends TestCase
             ->assertNotFound();
 
         $this->actingAs($bankA, 'business')->withSession($session)
-            ->get(route('business.managers.delete', $managerB->id))
+            ->post(route('business.managers.delete', $managerB->id))
             ->assertNotFound();
         $this->assertDatabaseHas('bank_managers', ['id' => $managerB->id]);
 
         // Users: Approve, Reject, Remove, BulkAction
         $this->actingAs($bankA, 'business')->withSession($session)
-            ->get(route('business.users.approve', $userB->id));
+            ->post(route('business.users.approve', $userB->id));
         $this->assertEquals('pending', $userB->fresh()->status);
 
         $this->actingAs($bankA, 'business')->withSession($session)
-            ->get(route('business.users.remove', $userB->id));
+            ->post(route('business.users.remove', $userB->id));
         $this->assertEquals($bankB->id, $userB->fresh()->business_id);
 
         $this->actingAs($bankA, 'business')->withSession($session)
@@ -276,7 +276,7 @@ class BankIsolationTest extends TestCase
             ->assertNotFound();
 
         $this->actingAs($bankA, 'business')->withSession($session)
-            ->get(route('business.policies.destroy', $policyB->id))
+            ->post(route('business.policies.destroy', $policyB->id))
             ->assertNotFound();
         $this->assertDatabaseHas('case_study_questions', ['id' => $policyB->id]);
 
@@ -286,7 +286,7 @@ class BankIsolationTest extends TestCase
             ->assertRedirect(route('business.contacts'));
 
         $this->actingAs($bankA, 'business')->withSession($session)
-            ->get(route('business.contacts.delete', $contactB->id));
+            ->post(route('business.contacts.delete', $contactB->id));
         $this->assertDatabaseHas('contact_us', ['id' => $contactB->id]);
     }
 }

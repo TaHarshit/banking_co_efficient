@@ -145,4 +145,3 @@ class ContactUs213Test extends TestCase
         $this->assertStringNotContainsString('name="contact_email"', file_get_contents(resource_path('views/businesses/addedit.blade.php')));
     }
 }
-

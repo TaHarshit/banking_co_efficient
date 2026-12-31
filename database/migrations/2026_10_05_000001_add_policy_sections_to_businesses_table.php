@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (Schema::hasTable('businesses') && !Schema::hasColumn('businesses', 'policy_sections')) {
+        if (Schema::hasTable('businesses') && ! Schema::hasColumn('businesses', 'policy_sections')) {
             Schema::table('businesses', function (Blueprint $table) {
                 $table->json('policy_sections')->nullable()->after('business_policies_message');
             });

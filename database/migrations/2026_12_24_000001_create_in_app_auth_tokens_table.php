@@ -25,4 +25,3 @@ return new class extends Migration
         Schema::dropIfExists('in_app_auth_tokens');
     }
 };
-

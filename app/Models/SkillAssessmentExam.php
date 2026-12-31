@@ -96,6 +96,7 @@ class SkillAssessmentExam extends Model
                         if ($question->isMultiSelect()) {
                             return $question->activeOptions()->sum('weightage') ?? 0;
                         }
+
                         return $question->activeOptions()->max('weightage') ?? 0;
                     });
             }
@@ -111,6 +112,7 @@ class SkillAssessmentExam extends Model
                     if ($question->isMultiSelect()) {
                         return $question->activeOptions()->sum('weightage') ?? 0;
                     }
+
                     return $question->activeOptions()->max('weightage') ?? 0;
                 });
         }
@@ -143,11 +145,11 @@ class SkillAssessmentExam extends Model
 
         $query = self::query()
             ->whereIn('status', ['completed', 'evaluated'])
-            ->whereIn('id', function($q) {
+            ->whereIn('id', function ($q) {
                 $q->selectRaw('MAX(id)')
-                   ->from('skill_assessment_exams')
-                   ->whereIn('status', ['completed', 'evaluated'])
-                   ->groupBy('user_id');
+                    ->from('skill_assessment_exams')
+                    ->whereIn('status', ['completed', 'evaluated'])
+                    ->groupBy('user_id');
             });
 
         if ($userIds !== null) {
@@ -213,6 +215,7 @@ class SkillAssessmentExam extends Model
         if ((float) $this->max_score <= 0) {
             return 1.00;
         }
+
         return round(1 + (((float) $this->percentage / 100) * 4), 2);
     }
 
@@ -224,6 +227,7 @@ class SkillAssessmentExam extends Model
         if ((float) $this->max_score <= 0) {
             return 0.00;
         }
+
         return round((((float) $this->percentage / 100) * 5), 2);
     }
 
@@ -265,6 +269,7 @@ class SkillAssessmentExam extends Model
                     if ($question->isMultiSelect()) {
                         return $question->activeOptions()->sum('weightage') ?? 0;
                     }
+
                     return $question->activeOptions()->max('weightage') ?? 0;
                 });
 

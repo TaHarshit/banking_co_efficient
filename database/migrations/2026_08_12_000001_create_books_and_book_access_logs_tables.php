@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('books')) {
+        if (! Schema::hasTable('books')) {
             Schema::create('books', function (Blueprint $table) {
                 $table->id();
                 $table->string('title')->default('Default Book');
@@ -23,7 +23,7 @@ return new class extends Migration
             });
         }
 
-        if (!Schema::hasTable('book_access_logs')) {
+        if (! Schema::hasTable('book_access_logs')) {
             Schema::create('book_access_logs', function (Blueprint $table) {
                 $table->id();
                 $table->unsignedBigInteger('user_id')->nullable()->index();

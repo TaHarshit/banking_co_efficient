@@ -34,6 +34,8 @@ class User extends Authenticatable
         'ai_profile_consented_at',
         'ai_profile_consent_withdrawn_at',
         'ai_profile_consent_version',
+        'privacy_policy_accepted_at',
+        'privacy_policy_version',
         'job_title',
         'institution',
         'department',
@@ -52,6 +54,8 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'mfa_secret',
+        'api_token',
+        'device_token',
         'created_at',
         'updated_at',
         'deleted_at',
@@ -73,6 +77,7 @@ class User extends Authenticatable
             'ai_profile_consent' => 'boolean',
             'ai_profile_consented_at' => 'datetime',
             'ai_profile_consent_withdrawn_at' => 'datetime',
+            'privacy_policy_accepted_at' => 'datetime',
             // 'password' => 'hashed',
         ];
     }

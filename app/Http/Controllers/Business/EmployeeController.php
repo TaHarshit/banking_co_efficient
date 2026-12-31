@@ -38,6 +38,7 @@ class EmployeeController extends Controller
     public function Create()
     {
         $business = Auth::guard('business')->user();
+
         return view('business.employees.addedit', [
             'business' => $business,
         ]);
@@ -57,16 +58,18 @@ class EmployeeController extends Controller
         $business = Auth::guard('business')->user();
 
         // Check if subscription is active
-        if (!$business->isSubscriptionActive()) {
+        if (! $business->isSubscriptionActive()) {
             Session::flash('message', 'Cannot add employee: Your business subscription is not active or has expired. Please contact admin.');
             Session::flash('icon', 'error');
+
             return back()->withInput();
         }
 
         // Check if employee quota has been reached
         if ($business->getRemainingQuota() <= 0) {
-            Session::flash('message', 'Cannot add employee: Quota limit of ' . ($business->user_quota ?? 0) . ' employees reached. Please contact admin to upgrade your quota.');
+            Session::flash('message', 'Cannot add employee: Quota limit of '.($business->user_quota ?? 0).' employees reached. Please contact admin to upgrade your quota.');
             Session::flash('icon', 'error');
+
             return back()->withInput();
         }
 
@@ -74,6 +77,7 @@ class EmployeeController extends Controller
         if ($this->EmployeeRep->IsEmployee($business->id, $request->email)) {
             Session::flash('message', 'This email is already registered as an employee');
             Session::flash('icon', 'error');
+
             return back()->withInput();
         }
 
@@ -88,6 +92,7 @@ class EmployeeController extends Controller
 
         Session::flash('message', 'Employee added successfully');
         Session::flash('icon', 'success');
+
         return redirect()->route('business.employees');
     }
 
@@ -99,9 +104,10 @@ class EmployeeController extends Controller
         $business = Auth::guard('business')->user();
         $employee = $this->EmployeeRep->GetEmployee($id, $business->id);
 
-        if (!$employee) {
+        if (! $employee) {
             Session::flash('message', 'Employee not found');
             Session::flash('icon', 'error');
+
             return redirect()->route('business.employees');
         }
 
@@ -125,9 +131,10 @@ class EmployeeController extends Controller
         $business = Auth::guard('business')->user();
         $employee = $this->EmployeeRep->GetEmployee($id, $business->id);
 
-        if (!$employee) {
+        if (! $employee) {
             Session::flash('message', 'Employee not found');
             Session::flash('icon', 'error');
+
             return redirect()->route('business.employees');
         }
 
@@ -140,6 +147,7 @@ class EmployeeController extends Controller
         if ($existingEmployee) {
             Session::flash('message', 'This email is already registered for another employee');
             Session::flash('icon', 'error');
+
             return back()->withInput();
         }
 
@@ -153,6 +161,7 @@ class EmployeeController extends Controller
 
         Session::flash('message', 'Employee updated successfully');
         Session::flash('icon', 'success');
+
         return redirect()->route('business.employees');
     }
 
@@ -186,6 +195,7 @@ class EmployeeController extends Controller
     public function ImportForm()
     {
         $business = Auth::guard('business')->user();
+
         return view('business.employees.import', [
             'business' => $business,
         ]);
@@ -202,24 +212,28 @@ class EmployeeController extends Controller
 
         $business = Auth::guard('business')->user();
 
-        if (!$business->isSubscriptionActive()) {
+        if (! $business->isSubscriptionActive()) {
             Session::flash('message', 'Cannot import employees: Your business subscription is not active or has expired. Please contact admin.');
             Session::flash('icon', 'error');
+
             return back();
         }
 
         $remainingSeats = $business->getRemainingQuota();
         if ($remainingSeats <= 0) {
-            Session::flash('message', 'Cannot import employees: Quota limit of ' . ($business->user_quota ?? 0) . ' employees reached. Please contact admin.');
+            Session::flash('message', 'Cannot import employees: Quota limit of '.($business->user_quota ?? 0).' employees reached. Please contact admin.');
             Session::flash('icon', 'error');
+
             return back();
         }
 
         try {
             $file = $request->file('file');
-            $spreadsheet = IOFactory::load($file->getPathname());
+            $reader = IOFactory::createReaderForFile($file->getPathname());
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($file->getPathname());
             $sheet = $spreadsheet->getActiveSheet();
-            $rows = $sheet->toArray();
+            $rows = array_slice($sheet->toArray(), 0, 5001);
 
             // Skip header row
             $header = array_shift($rows);
@@ -232,6 +246,7 @@ class EmployeeController extends Controller
             if ($nameIndex === false || $emailIndex === false) {
                 Session::flash('message', 'File must have "name" and "email" columns');
                 Session::flash('icon', 'error');
+
                 return back();
             }
 
@@ -248,8 +263,9 @@ class EmployeeController extends Controller
             }
 
             if (count($employees) > $remainingSeats) {
-                Session::flash('message', "Cannot import " . count($employees) . " employees. Only {$remainingSeats} seat(s) remaining in your quota.");
+                Session::flash('message', 'Cannot import '.count($employees)." employees. Only {$remainingSeats} seat(s) remaining in your quota.");
                 Session::flash('icon', 'error');
+
                 return back();
             }
 
@@ -259,11 +275,13 @@ class EmployeeController extends Controller
 
             Session::flash('message', "Import complete! {$result['imported']} imported, {$result['skipped']} skipped");
             Session::flash('icon', 'success');
+
             return redirect()->route('business.employees');
 
         } catch (\Exception $e) {
-            Session::flash('message', 'Error processing file: ' . $e->getMessage());
+            Session::flash('message', 'Error processing file: '.$e->getMessage());
             Session::flash('icon', 'error');
+
             return back();
         }
     }

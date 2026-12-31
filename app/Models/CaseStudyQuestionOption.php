@@ -31,6 +31,7 @@ class CaseStudyQuestionOption extends Model
     public function getOptionAttribute()
     {
         $locale = app()->getLocale();
+
         return $locale === 'fr' ? $this->option_fr : $this->option_en;
     }
 }

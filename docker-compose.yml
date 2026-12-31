@@ -64,7 +64,7 @@ services:
     restart: unless-stopped
     tty: true
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
     environment:
       MYSQL_DATABASE: banking_co_eff
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
@@ -82,7 +82,7 @@ services:
   #   restart: unless-stopped
   #   tty: true
   #   ports:
-  #     - "6379:6379"
+  #     - "127.0.0.1:6379:6379"
   #   networks:
   #     - app-network
 
@@ -92,7 +92,7 @@ services:
     container_name: banking-phpmyadmin
     restart: unless-stopped
     ports:
-      - "8081:80"
+      - "127.0.0.1:8081:80"
     environment:
       PMA_HOST: db
       PMA_PORT: 3306
@@ -114,7 +114,7 @@ services:
       - --port
       - "8080"
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./docker-compose/bytebase:/var/opt/bytebase
     networks:
@@ -129,12 +129,16 @@ services:
     container_name: banking-pdf-service
     restart: unless-stopped
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"
     environment:
+      - APP_ENV=${APP_ENV:-production}
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - AI_API_BASE_URL=${AI_API_BASE_URL}
       - AI_CHAT_MODEL=${AI_CHAT_MODEL}
       - AI_IMAGE_BASE_URL=${AI_IMAGE_BASE_URL}
+      - PDF_SERVICE_SECRET=${PDF_SERVICE_SECRET}
+      - QDRANT_API_KEY=${QDRANT_API_KEY}
+      - CORS_ALLOW_ORIGINS=${CORS_ALLOW_ORIGINS:-}
       - PYTHONUNBUFFERED=1
     volumes:
       - ./pdf_service:/app
@@ -147,8 +151,10 @@ services:
     container_name: banking-qdrant
     restart: unless-stopped
     ports:
-      - "6333:6333"
-      - "6334:6334"
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
+    environment:
+      - QDRANT__SERVICE__API_KEY=${QDRANT_API_KEY:-}
     volumes:
       - ./docker-compose/qdrant_data:/qdrant/storage
     networks:

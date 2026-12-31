@@ -2,10 +2,10 @@
 
 namespace App\Classes\Business;
 
-use Illuminate\Support\Facades\Session;
-use App\Repositories\Business\QuestionRepository;
 use App\Models\Question;
+use App\Repositories\Business\QuestionRepository;
 use Exception;
+use Illuminate\Support\Facades\Session;
 
 class QuestionCls
 {
@@ -78,7 +78,7 @@ class QuestionCls
             // Store options for select-type questions and rating scale
             if (in_array($request->question_type, [Question::TYPE_SINGLE_SELECT, Question::TYPE_MULTI_SELECT, Question::TYPE_RATING_SCALE])) {
                 $options = $this->parseOptions($request);
-                if (!empty($options)) {
+                if (! empty($options)) {
                     $this->QuestionRep->StoreOptions($question->id, $options);
                 }
             }
@@ -99,6 +99,7 @@ class QuestionCls
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->back()->withInput();
         }
     }
@@ -132,7 +133,7 @@ class QuestionCls
             }
         }
 
-        return !empty($settings) ? $settings : null;
+        return ! empty($settings) ? $settings : null;
     }
 
     /**
@@ -145,7 +146,7 @@ class QuestionCls
         // Support indexed options array: options[0][option_text_en]
         if ($request->has('options') && is_array($request->options)) {
             foreach ($request->options as $index => $opt) {
-                if (!empty($opt['option_text_en']) || !empty($opt['option_text_fr'])) {
+                if (! empty($opt['option_text_en']) || ! empty($opt['option_text_fr'])) {
                     $options[] = [
                         'text_en' => $opt['option_text_en'] ?? '',
                         'text_fr' => $opt['option_text_fr'] ?? ($opt['option_text_en'] ?? ''),
@@ -154,6 +155,7 @@ class QuestionCls
                     ];
                 }
             }
+
             return $options;
         }
 
@@ -163,7 +165,7 @@ class QuestionCls
         $subtitlesFr = $request->input('option_subtitle_fr', []);
 
         foreach ($textsEn as $index => $textEn) {
-            if (!empty($textEn)) {
+            if (! empty($textEn)) {
                 $options[] = [
                     'text_en' => $textEn,
                     'text_fr' => $textsFr[$index] ?? '',
@@ -195,10 +197,12 @@ class QuestionCls
             if ($sectionId) {
                 return redirect()->route('business.questions', $sectionId);
             }
+
             return redirect()->route('business.sections');
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->route('business.sections');
         }
     }
@@ -211,8 +215,9 @@ class QuestionCls
         try {
             $res = $this->QuestionRep->UpdateOrder($orderedIds, $businessId);
             if ($res) {
-                logBusinessActivity('Personalized Experience', 'Order Update', null, "Updated order of questions", ['order' => $orderedIds], $businessId);
+                logBusinessActivity('Personalized Experience', 'Order Update', null, 'Updated order of questions', ['order' => $orderedIds], $businessId);
             }
+
             return $res;
         } catch (Exception $e) {
             return false;
@@ -228,12 +233,12 @@ class QuestionCls
             $this->QuestionRep->ChangeStatus($id, $status, $businessId);
             $statusText = $status ? 'Active' : 'Inactive';
             logBusinessActivity('Personalized Experience', 'Status Change', $id, "Changed question status to: {$statusText}", ['status' => $status], $businessId);
+
             return 1;
         } catch (Exception $e) {
             return 0;
         }
     }
-
 
     /**
      * Get question type options
@@ -251,11 +256,11 @@ class QuestionCls
         try {
             $questions = $this->QuestionRep->GetQuestionsBySection($sectionId, $businessId);
 
-            $filename = "questions_" . str_replace(' ', '_', $section->title_en) . "_" . date('Y-m-d_H-i-s') . ".csv";
+            $filename = 'questions_'.str_replace(' ', '_', $section->title_en).'_'.date('Y-m-d_H-i-s').'.csv';
 
             $headers = [
                 'Content-Type' => 'text/csv',
-                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             ];
 
             // Create CSV content
@@ -267,7 +272,7 @@ class QuestionCls
                 if ($question->options && $question->options->count() > 0) {
                     $optionParts = [];
                     foreach ($question->options as $option) {
-                        $optionParts[] = $option->text_en . '|' . $option->text_fr;
+                        $optionParts[] = $option->text_en.'|'.$option->text_fr;
                     }
                     $optionsStr = implode('||', $optionParts);
                 }
@@ -275,22 +280,23 @@ class QuestionCls
                 $csvContent .= sprintf(
                     "%d,%s,\"%s\",\"%s\",\"%s\",\"%s\",%d,%s,%s,\"%s\"\n",
                     $question->id,
-                    $question->question_type,
-                    str_replace('"', '""', $question->question_text_en),
-                    str_replace('"', '""', $question->question_text_fr),
-                    str_replace('"', '""', $question->helper_text_en ?? ''),
-                    str_replace('"', '""', $question->helper_text_fr ?? ''),
+                    sanitizeSpreadsheetCell((string) $question->question_type),
+                    str_replace('"', '""', (string) sanitizeSpreadsheetCell((string) $question->question_text_en)),
+                    str_replace('"', '""', (string) sanitizeSpreadsheetCell((string) $question->question_text_fr)),
+                    str_replace('"', '""', (string) sanitizeSpreadsheetCell((string) ($question->helper_text_en ?? ''))),
+                    str_replace('"', '""', (string) sanitizeSpreadsheetCell((string) ($question->helper_text_fr ?? ''))),
                     $question->order,
                     $question->is_required ? 'Yes' : 'No',
                     $question->is_active ? 'Active' : 'Inactive',
-                    str_replace('"', '""', $optionsStr)
+                    str_replace('"', '""', (string) sanitizeSpreadsheetCell($optionsStr))
                 );
             }
 
             return response()->make($csvContent, 200, $headers);
         } catch (Exception $e) {
-            Session::flash('message', 'Export failed: ' . $e->getMessage());
+            Session::flash('message', 'Export failed: '.$e->getMessage());
             Session::flash('icon', 'danger');
+
             return redirect()->back();
         }
     }
@@ -310,7 +316,7 @@ class QuestionCls
             $importedCount = 0;
             $errors = [];
 
-            while (($row = fgetcsv($fileHandle)) !== FALSE) {
+            while (($row = fgetcsv($fileHandle)) !== false) {
                 try {
                     // Skip empty rows
                     if (empty($row[1]) || empty($row[2])) {
@@ -333,7 +339,7 @@ class QuestionCls
                     $question = $this->QuestionRep->StoreQuestion($data);
 
                     // Handle options if provided (column 9)
-                    if (!empty($row[9]) && in_array($data['question_type'], ['single_select', 'multi_select'])) {
+                    if (! empty($row[9]) && in_array($data['question_type'], ['single_select', 'multi_select'])) {
                         $optionsStr = trim($row[9]);
                         $optionPairs = explode('||', $optionsStr);
                         $options = [];
@@ -343,7 +349,7 @@ class QuestionCls
                             $textEn = trim($parts[0] ?? '');
                             $textFr = trim($parts[1] ?? $textEn);
 
-                            if (!empty($textEn)) {
+                            if (! empty($textEn)) {
                                 $options[] = [
                                     'text_en' => $textEn,
                                     'text_fr' => $textFr,
@@ -351,14 +357,14 @@ class QuestionCls
                             }
                         }
 
-                        if (!empty($options)) {
+                        if (! empty($options)) {
                             $this->QuestionRep->StoreOptions($question->id, $options);
                         }
                     }
 
                     $importedCount++;
                 } catch (Exception $e) {
-                    $errors[] = "Row " . ($importedCount + 2) . ": " . $e->getMessage();
+                    $errors[] = 'Row '.($importedCount + 2).': '.$e->getMessage();
                 }
             }
 
@@ -370,14 +376,15 @@ class QuestionCls
                 Session::flash('icon', 'success');
             }
 
-            if (!empty($errors)) {
-                Session::flash('warning', 'Some rows had errors: ' . implode('; ', array_slice($errors, 0, 3)));
+            if (! empty($errors)) {
+                Session::flash('warning', 'Some rows had errors: '.implode('; ', array_slice($errors, 0, 3)));
             }
 
             return redirect()->route('business.questions', $sectionId);
         } catch (Exception $e) {
-            Session::flash('message', 'Import failed: ' . $e->getMessage());
+            Session::flash('message', 'Import failed: '.$e->getMessage());
             Session::flash('icon', 'danger');
+
             return redirect()->back();
         }
     }
@@ -388,23 +395,24 @@ class QuestionCls
     public function DownloadExample()
     {
         try {
-            $filename = "personalized_experience_questions_example.csv";
+            $filename = 'personalized_experience_questions_example.csv';
 
             $headers = [
                 'Content-Type' => 'text/csv',
-                'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+                'Content-Disposition' => 'attachment; filename="'.$filename.'"',
             ];
 
             $csvContent = "ID,Question Type,Question (EN),Question (FR),Helper Text (EN),Helper Text (FR),Order,Required,Status,Options\n";
-            $csvContent .= ',single_select,"What is your favorite genre?","Quel est votre genre préféré?","Select one","Sélectionnez un",1,Yes,Active,"Action|Action||Comedy|Comédie||Drama|Drame"' . "\n";
-            $csvContent .= ',multi_select,"Select your interests","Sélectionnez vos intérêts","Select all that apply","Sélectionnez tous les correspondants",2,Yes,Active,"Sports|Sports||Music|Musique||Movies|Films"' . "\n";
-            $csvContent .= ',rating_scale,"Rate your experience","Évaluez votre expérience","1-5 scale","Échelle 1-5",3,No,Active,' . "\n";
-            $csvContent .= ',text_input,"What is your name?","Quel est votre nom?","Enter your full name","Entrez votre nom complet",4,Yes,Active,' . "\n";
+            $csvContent .= ',single_select,"What is your favorite genre?","Quel est votre genre préféré?","Select one","Sélectionnez un",1,Yes,Active,"Action|Action||Comedy|Comédie||Drama|Drame"'."\n";
+            $csvContent .= ',multi_select,"Select your interests","Sélectionnez vos intérêts","Select all that apply","Sélectionnez tous les correspondants",2,Yes,Active,"Sports|Sports||Music|Musique||Movies|Films"'."\n";
+            $csvContent .= ',rating_scale,"Rate your experience","Évaluez votre expérience","1-5 scale","Échelle 1-5",3,No,Active,'."\n";
+            $csvContent .= ',text_input,"What is your name?","Quel est votre nom?","Enter your full name","Entrez votre nom complet",4,Yes,Active,'."\n";
 
             return response()->make($csvContent, 200, $headers);
         } catch (Exception $e) {
-            Session::flash('message', 'Download failed: ' . $e->getMessage());
+            Session::flash('message', 'Download failed: '.$e->getMessage());
             Session::flash('icon', 'danger');
+
             return redirect()->back();
         }
     }
@@ -427,11 +435,13 @@ class QuestionCls
 
             Session::flash('message', __('messages.all_questions_deleted'));
             Session::flash('icon', 'success');
+
             return redirect()->route('business.questions', $sectionId);
 
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->back();
         }
     }

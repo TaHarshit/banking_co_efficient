@@ -148,7 +148,7 @@ class UserStatusLoginTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertJsonPath('message', 'You have successfully login!');
-        $this->assertEquals('1', (string)$response->json('data.user_type'));
+        $this->assertEquals('1', (string) $response->json('data.user_type'));
         $this->assertTrue($admin->fresh()->isUnlimited());
         $this->assertTrue($admin->fresh()->isSubscriptionActive());
     }

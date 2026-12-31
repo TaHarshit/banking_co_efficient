@@ -135,11 +135,14 @@
                                                         <td class="text-nowrap" style="min-width: 160px; text-align: left;">
                                                             <div class="d-inline-flex align-items-center justify-content-center gap-2">
                                                                 @if ($val->status == 1)
-                                                                    <a href="{{ route('loginasbusiness', ['id' => $val->id]) }}"
-                                                                        style="font-size: 20px; color:#28a745 !important"
-                                                                        class="text-success" title="{{ __('messages.login_as_bank') }}">
-                                                                        <i class="bi bi-box-arrow-in-right"></i>
-                                                                    </a>
+                                                                    <form method="POST" action="{{ route('loginasbusiness', ['id' => $val->id]) }}" class="d-inline">
+                                                                        @csrf
+                                                                        <button type="submit"
+                                                                            style="font-size: 20px; color:#28a745 !important; border: none; background: transparent; padding: 0;"
+                                                                            class="text-success" title="{{ __('messages.login_as_bank') }}">
+                                                                            <i class="bi bi-box-arrow-in-right"></i>
+                                                                        </button>
+                                                                    </form>
                                                                 @else
                                                                     <span style="font-size: 20px; color:#c0c0c0; cursor: not-allowed;"
                                                                         title="{{ __('messages.bank_inactive_cannot_login') }}">
@@ -152,11 +155,15 @@
                                                                     <i class="bi bi-pencil-fill"></i>
                                                                 </a>
                                                                 @if (empty($val->password))
-                                                                    <a href="{{ route('resendbusinessinvitation', ['id' => $val->id]) }}"
-                                                                        style="font-size: 20px; color:#FFA500 !important"
-                                                                        class="text-warning" title="{{ __('messages.resend_invitation') }}">
-                                                                        <i class="bi bi-envelope-fill"></i>
-                                                                    </a>
+                                                                    <form method="POST" action="{{ route('resendbusinessinvitation', ['id' => $val->id]) }}" class="d-inline">
+                                                                        @csrf
+                                                                        <button type="submit"
+                                                                            class="btn btn-link p-0 border-0 text-warning"
+                                                                            style="font-size: 20px; color:#FFA500 !important"
+                                                                            title="{{ __('messages.resend_invitation') }}">
+                                                                            <i class="bi bi-envelope-fill"></i>
+                                                                        </button>
+                                                                    </form>
                                                                 @endif
                                                                 <a href="javascript:void(0);"
                                                                     style="font-size: 20px; color:#EE6C4D !important;"

@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers\Business;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Business\SkillAssessmentQuestionCls;
 use App\Classes\Business\SkillAssessmentSectionCls;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class SkillAssessmentQuestionController extends Controller
 {
     protected $QuestionCls;
+
     protected $SectionCls;
 
     public function __construct(SkillAssessmentQuestionCls $QuestionCls, SkillAssessmentSectionCls $SectionCls)
@@ -33,11 +34,12 @@ class SkillAssessmentQuestionController extends Controller
     public function Index($sectionId)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.skill-assessment.sections');
         }
 
         $questions = $this->QuestionCls->GetQuestionsBySection($sectionId, $this->getBusinessId());
+
         return view('business.skill-assessments.questions.manage', compact('section', 'questions'));
     }
 
@@ -47,12 +49,13 @@ class SkillAssessmentQuestionController extends Controller
     public function Create($sectionId)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.skill-assessment.sections');
         }
 
         $nextOrder = $this->QuestionCls->GetNextOrder($sectionId, $this->getBusinessId());
         $typeOptions = $this->QuestionCls->GetTypeOptions();
+
         return view('business.skill-assessments.questions.addedit', compact('section', 'nextOrder', 'typeOptions'));
     }
 
@@ -62,16 +65,17 @@ class SkillAssessmentQuestionController extends Controller
     public function Edit($sectionId, $id)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.skill-assessment.sections');
         }
 
         $data = $this->QuestionCls->GetQuestion($id, $this->getBusinessId());
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('business.skill-assessment.questions', $sectionId);
         }
 
         $typeOptions = $this->QuestionCls->GetTypeOptions();
+
         return view('business.skill-assessments.questions.addedit', compact('section', 'data', 'typeOptions'));
     }
 
@@ -80,6 +84,12 @@ class SkillAssessmentQuestionController extends Controller
      */
     public function Store(Request $request, $sectionId)
     {
+        $businessId = $this->getBusinessId();
+        $section = $this->SectionCls->GetSection($sectionId, $businessId);
+        if (! $section) {
+            return redirect()->route('business.skill-assessment.sections');
+        }
+
         $rules = [
             'question_type' => 'required|string',
             'question_text' => 'required|string|max:1000',
@@ -102,7 +112,8 @@ class SkillAssessmentQuestionController extends Controller
         $request->validate($rules);
 
         $id = $request->input('id', 0);
-        return $this->QuestionCls->StoreQuestion($request, $sectionId, $this->getBusinessId(), $id);
+
+        return $this->QuestionCls->StoreQuestion($request, $sectionId, $businessId, $id);
     }
 
     /**
@@ -120,6 +131,7 @@ class SkillAssessmentQuestionController extends Controller
     {
         $id = $request->input('id');
         $status = $request->input('status');
+
         return $this->QuestionCls->ChangeStatus($id, $status, $this->getBusinessId());
     }
 
@@ -129,7 +141,7 @@ class SkillAssessmentQuestionController extends Controller
     public function Export($sectionId)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.skill-assessment.sections');
         }
 
@@ -146,7 +158,7 @@ class SkillAssessmentQuestionController extends Controller
         ]);
 
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.skill-assessment.sections');
         }
 
@@ -167,7 +179,7 @@ class SkillAssessmentQuestionController extends Controller
     public function DeleteAll($sectionId)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.skill-assessment.sections');
         }
 

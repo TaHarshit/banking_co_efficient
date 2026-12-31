@@ -2,13 +2,13 @@
 
 namespace App\Classes\Admin;
 
-use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
-use App\Repositories\Admin\ContactUsRepository;
 use App\Mail\DailyMail;
+use App\Repositories\Admin\ContactUsRepository;
 use Exception;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Session;
 
 class ContactUsCls
 {
@@ -31,7 +31,6 @@ class ContactUsCls
         }
     }
 
-
     /**
      * Get a single contact request.
      */
@@ -52,9 +51,10 @@ class ContactUsCls
         try {
             $contact = $this->ContactUsRep->GetContact($id);
 
-            if (!$contact) {
+            if (! $contact) {
                 Session::flash('message', 'Contact request not found');
                 Session::flash('icon', 'error');
+
                 return redirect()->route('managecontacts');
             }
 
@@ -66,11 +66,13 @@ class ContactUsCls
 
             Session::flash('message', 'Reply sent successfully');
             Session::flash('icon', 'success');
+
             return redirect()->route('managecontacts');
         } catch (Exception $e) {
-            Log::error('Failed to reply to contact: ' . $e->getMessage());
+            Log::error('Failed to reply to contact: '.$e->getMessage());
             Session::flash('message', 'Something went wrong');
             Session::flash('icon', 'error');
+
             return redirect()->route('managecontacts');
         }
     }
@@ -90,7 +92,7 @@ class ContactUsCls
 
             Mail::to($contact->email)->send(
                 new DailyMail(
-                    'Re: ' . $contact->subject . ' - ' . config('app.name'),
+                    'Re: '.$contact->subject.' - '.config('app.name'),
                     'emails.contact-reply',
                     $data
                 )
@@ -98,7 +100,8 @@ class ContactUsCls
 
             return true;
         } catch (Exception $e) {
-            Log::error('Failed to send contact reply email: ' . $e->getMessage());
+            Log::error('Failed to send contact reply email: '.$e->getMessage());
+
             return false;
         }
     }
@@ -112,6 +115,7 @@ class ContactUsCls
             $this->ContactUsRep->DeleteContact($id);
             Session::flash('message', 'Contact deleted successfully');
             Session::flash('icon', 'success');
+
             return redirect()->route('managecontacts');
         } catch (Exception $e) {
             return response()->view('error.500', ['message' => $e->getMessage()], 500);

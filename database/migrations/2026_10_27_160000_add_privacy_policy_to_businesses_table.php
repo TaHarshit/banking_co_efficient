@@ -13,10 +13,10 @@ return new class extends Migration
     {
         if (Schema::hasTable('businesses')) {
             Schema::table('businesses', function (Blueprint $table) {
-                if (!Schema::hasColumn('businesses', 'privacy_policy')) {
+                if (! Schema::hasColumn('businesses', 'privacy_policy')) {
                     $table->longText('privacy_policy')->nullable()->after('policy_sections');
                 }
-                if (!Schema::hasColumn('businesses', 'privacy_policy_fr')) {
+                if (! Schema::hasColumn('businesses', 'privacy_policy_fr')) {
                     $table->longText('privacy_policy_fr')->nullable()->after('privacy_policy');
                 }
             });
@@ -37,7 +37,7 @@ return new class extends Migration
                 if (Schema::hasColumn('businesses', 'privacy_policy_fr')) {
                     $columns[] = 'privacy_policy_fr';
                 }
-                if (!empty($columns)) {
+                if (! empty($columns)) {
                     $table->dropColumn($columns);
                 }
             });

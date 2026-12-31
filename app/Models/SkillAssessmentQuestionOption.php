@@ -21,6 +21,8 @@ class SkillAssessmentQuestionOption extends Model
 
     protected $hidden = [
         'option_text_fr',
+        'is_correct',
+        'weightage',
     ];
 
     protected $casts = [

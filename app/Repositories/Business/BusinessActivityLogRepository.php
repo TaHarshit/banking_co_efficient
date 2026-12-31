@@ -23,7 +23,7 @@ class BusinessActivityLogRepository extends BaseRepository
             ->where('business_id', $businessId)
             ->orderBy('created_at', 'desc');
 
-        if (!empty($module)) {
+        if (! empty($module)) {
             $query->where('module', $module);
         }
 

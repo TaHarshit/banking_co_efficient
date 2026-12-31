@@ -13,6 +13,7 @@ class BusinessPoliciesTest extends TestCase
     use DatabaseTransactions;
 
     protected Business $business;
+
     protected Business $otherBusiness;
 
     protected function setUp(): void
@@ -22,14 +23,14 @@ class BusinessPoliciesTest extends TestCase
 
         $this->business = Business::create([
             'name' => 'Bank Alpha',
-            'email' => 'alpha_' . uniqid() . '@bank.com',
+            'email' => 'alpha_'.uniqid().'@bank.com',
             'password' => 'Secret123!',
             'status' => 1,
         ]);
 
         $this->otherBusiness = Business::create([
             'name' => 'Bank Beta',
-            'email' => 'beta_' . uniqid() . '@bank.com',
+            'email' => 'beta_'.uniqid().'@bank.com',
             'password' => 'Secret123!',
             'status' => 1,
         ]);
@@ -123,7 +124,7 @@ class BusinessPoliciesTest extends TestCase
 
         // Delete
         $deleteResponse = $this->actingAs($this->business, 'business')
-            ->get(route('business.policies.destroy', $question->id));
+            ->post(route('business.policies.destroy', $question->id));
 
         $deleteResponse->assertRedirect(route('business.policies.index'));
         $this->assertDatabaseMissing('case_study_questions', ['id' => $question->id]);
@@ -148,7 +149,7 @@ class BusinessPoliciesTest extends TestCase
 
         // Bank Alpha tries to delete Bank Beta's question -> 404
         $deleteResponse = $this->actingAs($this->business, 'business')
-            ->get(route('business.policies.destroy', $otherQuestion->id));
+            ->post(route('business.policies.destroy', $otherQuestion->id));
         $deleteResponse->assertStatus(404);
 
         $this->assertDatabaseHas('case_study_questions', ['id' => $otherQuestion->id]);
@@ -426,7 +427,7 @@ class BusinessPoliciesTest extends TestCase
 
         $emptyBank = Business::create([
             'name' => 'Bank Without Policies',
-            'email' => 'empty_' . uniqid() . '@bank.com',
+            'email' => 'empty_'.uniqid().'@bank.com',
             'password' => 'Secret123!',
             'status' => 1,
             'policy_sections' => null,

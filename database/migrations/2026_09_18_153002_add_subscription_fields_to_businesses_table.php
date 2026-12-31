@@ -34,7 +34,7 @@ return new class extends Migration
                 'subscription_end_date',
                 'user_quota',
                 'payment_mode',
-                'payment_notes'
+                'payment_notes',
             ]);
         });
     }

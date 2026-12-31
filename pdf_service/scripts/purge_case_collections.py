@@ -10,10 +10,11 @@ COLLECTIONS_TO_PURGE = ["past_cases", "analyzed_cases"]
 
 
 def get_qdrant_client() -> QdrantClient:
+    api_key = os.getenv("QDRANT_API_KEY") or None
     hosts_to_try = [os.getenv("QDRANT_HOST", "qdrant"), "banking-qdrant", "localhost"]
     for host in hosts_to_try:
         try:
-            client = QdrantClient(host=host, port=6333, timeout=10)
+            client = QdrantClient(host=host, port=6333, api_key=api_key, timeout=10)
             client.get_collections()
             print(f"Connected to Qdrant at {host}:6333")
             return client

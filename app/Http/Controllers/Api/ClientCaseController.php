@@ -144,7 +144,13 @@ class ClientCaseController extends Controller
 
         $businessId = $request->user()?->business_id;
         if (! $businessId) {
-            $businessId = $request->query('business_id') ?? $request->header('business_id') ?? $request->header('business-id');
+            $businessCode = $request->header('business_code') ?? $request->header('business-code') ?? $request->query('business_code');
+            if ($businessCode) {
+                $business = \App\Models\Business::where('business_code', $businessCode)
+                    ->where('status', 1)
+                    ->first();
+                $businessId = $business?->id;
+            }
         }
         $data = $this->clientCaseCls->GetCaseStudySections($locale, $businessId);
 
@@ -232,7 +238,7 @@ class ClientCaseController extends Controller
             'clientId' => $clientId,
             'totalCases' => $totalCases,
             'generatedAt' => now(),
-        ])->setOption('isRemoteEnabled', true);
+        ])->setOption('isRemoteEnabled', false);
 
         $cleanAlias = preg_replace('/[^A-Za-z0-9_\-]/', '_', $clientAlias);
         $fileName = 'Client_Summary_'.$cleanAlias.'.pdf';
@@ -319,7 +325,7 @@ class ClientCaseController extends Controller
             'case' => $case,
             'plan' => $plan,
             'caseImages' => $caseImages,
-        ])->setOption('isRemoteEnabled', true);
+        ])->setOption('isRemoteEnabled', false);
 
         $pdfContent = $pdf->output();
         $base64Pdf = base64_encode($pdfContent);
@@ -459,82 +465,119 @@ class ClientCaseController extends Controller
 
     private function normalizeImageSource(string $value): string
     {
-        if (preg_match('/^data:image\//i', $value)) {
+        if (preg_match('/^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+\/=\r\n]+$/i', $value)) {
             return $value;
         }
 
-        // Try to see if it is a local file path or relative URL first.
-        // e.g. "storage/..." or "/storage/..." or public path
-        $cleanPath = ltrim(parse_url($value, PHP_URL_PATH) ?? $value, '/');
+        if (preg_match('/^data:/i', $value)) {
+            return '';
+        }
 
-        // If it starts with storage/
-        if (str_starts_with($cleanPath, 'storage/')) {
-            $realPath = storage_path('app/public/'.substr($cleanPath, 8));
-            if (file_exists($realPath)) {
-                return $this->base64EncodeImage($realPath);
+        $publicBase = realpath(storage_path('app/public'));
+        $assetsBase = realpath(public_path('assets'));
+
+        $resolveLocalSafe = function (string $relativePath) use ($publicBase, $assetsBase): ?string {
+            $cleanPath = ltrim(str_replace('\\', '/', $relativePath), '/');
+            if ($cleanPath === '' || str_contains($cleanPath, '..')) {
+                return null;
             }
-        }
 
-        // Try public path
-        $realPath = public_path($cleanPath);
-        if (file_exists($realPath)) {
-            return $this->base64EncodeImage($realPath);
-        }
-
-        // If it's a full HTTP/HTTPS URL
-        if (preg_match('/^https?:\/\//i', $value)) {
-            // Check if it matches our app URL or localhost, maybe we can resolve it locally
-            $appUrl = config('app.url');
-            if ($appUrl && str_starts_with($value, $appUrl)) {
-                $relativeUrl = substr($value, strlen($appUrl));
-                $cleanRelative = ltrim(parse_url($relativeUrl, PHP_URL_PATH) ?? $relativeUrl, '/');
-                if (str_starts_with($cleanRelative, 'storage/')) {
-                    $realPath = storage_path('app/public/'.substr($cleanRelative, 8));
-                    if (file_exists($realPath)) {
-                        return $this->base64EncodeImage($realPath);
-                    }
-                }
-                $realPath = public_path($cleanRelative);
-                if (file_exists($realPath)) {
-                    return $this->base64EncodeImage($realPath);
+            if (str_starts_with($cleanPath, 'storage/') && $publicBase) {
+                $candidate = realpath(storage_path('app/public/'.substr($cleanPath, 8)));
+                if ($candidate && str_starts_with($candidate, $publicBase.DIRECTORY_SEPARATOR) && is_file($candidate)) {
+                    return $candidate;
                 }
             }
 
-            // Fetch and base64 encode remote image to bypass DOMPDF remote load issues
-            try {
-                $ctx = stream_context_create([
-                    'ssl' => [
-                        'verify_peer' => false,
-                        'verify_peer_name' => false,
-                    ],
-                    'http' => [
-                        'timeout' => 5, // 5 seconds timeout
-                        'header' => "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64)\r\n",
-                    ],
-                ]);
-                $data = @file_get_contents($value, false, $ctx);
-                if ($data !== false) {
-                    $compressed = $this->compressImage($data);
-                    if ($compressed !== null) {
-                        return 'data:image/jpeg;base64,'.base64_encode($compressed);
-                    }
-
-                    $type = 'png';
-                    if (preg_match('/\.(jpe?g|gif|webp|bmp|svg)/i', $value, $matches)) {
-                        $type = strtolower($matches[1]);
-                        if ($type === 'jpg') {
-                            $type = 'jpeg';
-                        }
-                    }
-
-                    return 'data:image/'.$type.';base64,'.base64_encode($data);
+            if (str_starts_with($cleanPath, 'assets/') && $assetsBase) {
+                $candidate = realpath(public_path($cleanPath));
+                if ($candidate && str_starts_with($candidate, $assetsBase.DIRECTORY_SEPARATOR) && is_file($candidate)) {
+                    return $candidate;
                 }
-            } catch (\Exception $e) {
-                // Ignore exception and fallback
+            }
+
+            return null;
+        };
+
+        $parsedPath = parse_url($value, PHP_URL_PATH);
+        if (! preg_match('/^https?:\/\//i', $value)) {
+            $localFile = $resolveLocalSafe($parsedPath ?? $value);
+
+            return $localFile ? $this->base64EncodeImage($localFile) : '';
+        }
+
+        $appUrl = rtrim((string) config('app.url'), '/');
+        if ($appUrl && str_starts_with($value, $appUrl.'/')) {
+            $relativeUrl = substr($value, strlen($appUrl));
+            $localFile = $resolveLocalSafe((string) (parse_url($relativeUrl, PHP_URL_PATH) ?? $relativeUrl));
+            if ($localFile) {
+                return $this->base64EncodeImage($localFile);
             }
         }
 
-        return $value;
+        // Only permit external fetches from the explicitly configured AI image base URL or app host (no SSRF)
+        $parts = parse_url($value);
+        $scheme = strtolower($parts['scheme'] ?? '');
+        $host = strtolower($parts['host'] ?? '');
+        $path = $parts['path'] ?? '';
+
+        $allowedHosts = array_filter([
+            strtolower((string) parse_url((string) config('services.pdf_service.image_base_url'), PHP_URL_HOST)),
+            strtolower((string) parse_url((string) config('services.pdf_service.base_url'), PHP_URL_HOST)),
+            strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST)),
+        ]);
+
+        if (! in_array($host, $allowedHosts, true) || ! str_contains($path, '/images/')) {
+            return '';
+        }
+
+        $resolvedIps = @gethostbynamel($host) ?: [];
+        $internalDockerHosts = ['pdf-service', 'banking-pdf-service'];
+        if (! in_array($host, $internalDockerHosts, true)) {
+            if ($scheme !== 'https' && app()->isProduction()) {
+                return '';
+            }
+            foreach ($resolvedIps as $ip) {
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                    return '';
+                }
+            }
+        }
+
+        try {
+            $ctx = stream_context_create([
+                'ssl' => [
+                    'verify_peer' => true,
+                    'verify_peer_name' => true,
+                ],
+                'http' => [
+                    'timeout' => 5,
+                    'follow_location' => 0,
+                    'header' => "User-Agent: NegoMasterPDF/1.0\r\n",
+                ],
+            ]);
+            $data = @file_get_contents($value, false, $ctx);
+            if ($data !== false) {
+                $compressed = $this->compressImage($data);
+                if ($compressed !== null) {
+                    return 'data:image/jpeg;base64,'.base64_encode($compressed);
+                }
+
+                $type = 'png';
+                if (preg_match('/\.(jpe?g|gif|webp|bmp)/i', $value, $matches)) {
+                    $type = strtolower($matches[1]);
+                    if ($type === 'jpg') {
+                        $type = 'jpeg';
+                    }
+                }
+
+                return 'data:image/'.$type.';base64,'.base64_encode($data);
+            }
+        } catch (\Exception $e) {
+            // Ignore remote fetch failure
+        }
+
+        return '';
     }
 
     private function base64EncodeImage(string $path): string

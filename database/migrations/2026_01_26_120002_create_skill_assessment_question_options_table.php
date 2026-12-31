@@ -15,9 +15,9 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('skill_assessment_question_id');
             $table->foreign('skill_assessment_question_id', 'sa_question_options_question_id_fk')
-                  ->references('id')
-                  ->on('skill_assessment_questions')
-                  ->onDelete('cascade');
+                ->references('id')
+                ->on('skill_assessment_questions')
+                ->onDelete('cascade');
             $table->string('option_text');
             $table->decimal('weightage', 5, 2)->default(0.00)->comment('Weightage for multi-select questions');
             $table->integer('order')->default(0);

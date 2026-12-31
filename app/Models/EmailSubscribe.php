@@ -20,5 +20,4 @@ class EmailSubscribe extends Model
     {
         return $this->hasOne(Company::class, 'id', 'company_id');
     }
-
 }

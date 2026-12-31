@@ -2,9 +2,9 @@
 
 namespace App\Classes\Admin;
 
-use Illuminate\Support\Facades\Session;
 use App\Repositories\Admin\SkillAssessmentExamTemplateRepository;
 use Exception;
+use Illuminate\Support\Facades\Session;
 
 class SkillAssessmentExamTemplateCls
 {
@@ -68,13 +68,15 @@ class SkillAssessmentExamTemplateCls
                     Session::flash('success', 'Exam template updated successfully!');
                 } else {
                     Session::flash('error', 'Exam template not found!');
+
                     return redirect()->route('manageskillassessmentexamtemplates');
                 }
             }
 
             return redirect()->route('manageskillassessmentexamtemplates');
         } catch (Exception $e) {
-            Session::flash('error', 'Something went wrong: ' . $e->getMessage());
+            Session::flash('error', 'Something went wrong: '.$e->getMessage());
+
             return redirect()->back()->withInput();
         }
     }
@@ -91,9 +93,11 @@ class SkillAssessmentExamTemplateCls
             } else {
                 Session::flash('error', 'Exam template not found!');
             }
+
             return redirect()->route('manageskillassessmentexamtemplates');
         } catch (Exception $e) {
-            Session::flash('error', 'Cannot delete exam template: ' . $e->getMessage());
+            Session::flash('error', 'Cannot delete exam template: '.$e->getMessage());
+
             return redirect()->route('manageskillassessmentexamtemplates');
         }
     }
@@ -105,6 +109,7 @@ class SkillAssessmentExamTemplateCls
     {
         try {
             $result = $this->ExamTemplateRep->ChangeStatus($id, $status);
+
             return $result ? 1 : 0;
         } catch (Exception $e) {
             return 0;

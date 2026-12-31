@@ -5,7 +5,6 @@ namespace App\Repositories\Api;
 use App\Models\ClientCase;
 use App\Repositories\BaseRepository;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Auth;
 
 class ClientCaseRepository extends BaseRepository
 {
@@ -34,7 +33,7 @@ class ClientCaseRepository extends BaseRepository
                 if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmedSearch)) {
                     try {
                         $dateStart = Carbon::createFromFormat('Y-m-d', $trimmedSearch)->startOfDay();
-                        $dateEnd   = Carbon::createFromFormat('Y-m-d', $trimmedSearch)->endOfDay();
+                        $dateEnd = Carbon::createFromFormat('Y-m-d', $trimmedSearch)->endOfDay();
                         $q->orWhereBetween('created_at', [$dateStart, $dateEnd]);
                     } catch (\Exception $e) {
                         // Ignore invalid date format
@@ -45,7 +44,7 @@ class ClientCaseRepository extends BaseRepository
 
         // Rating filtering (range or exact match fallback)
         $ratingFrom = $filters['rating_from'] ?? null;
-        $ratingTo   = $filters['rating_to'] ?? null;
+        $ratingTo = $filters['rating_to'] ?? null;
 
         if ($ratingFrom !== null && $ratingFrom !== '') {
             $query->where('plan_rating', '>=', (int) $ratingFrom);
@@ -83,7 +82,7 @@ class ClientCaseRepository extends BaseRepository
             }
         } else {
             $fromDate = $filters['from_date'] ?? null;
-            $toDate   = $filters['to_date'] ?? null;
+            $toDate = $filters['to_date'] ?? null;
 
             if (! empty($fromDate)) {
                 try {
@@ -145,7 +144,7 @@ class ClientCaseRepository extends BaseRepository
                 if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmedSearch)) {
                     try {
                         $dateStart = Carbon::createFromFormat('Y-m-d', $trimmedSearch)->startOfDay();
-                        $dateEnd   = Carbon::createFromFormat('Y-m-d', $trimmedSearch)->endOfDay();
+                        $dateEnd = Carbon::createFromFormat('Y-m-d', $trimmedSearch)->endOfDay();
                         $q->orWhereBetween('created_at', [$dateStart, $dateEnd]);
                     } catch (\Exception $e) {
                         // Ignore invalid date format
@@ -171,11 +170,11 @@ class ClientCaseRepository extends BaseRepository
         }
 
         return $query->select(
-                'client_id',
-                \Illuminate\Support\Facades\DB::raw('MAX(client_alias) as client_alias'),
-                \Illuminate\Support\Facades\DB::raw('COUNT(id) as total_cases'),
-                \Illuminate\Support\Facades\DB::raw('MAX(created_at) as last_case_date')
-            )
+            'client_id',
+            \Illuminate\Support\Facades\DB::raw('MAX(client_alias) as client_alias'),
+            \Illuminate\Support\Facades\DB::raw('COUNT(id) as total_cases'),
+            \Illuminate\Support\Facades\DB::raw('MAX(created_at) as last_case_date')
+        )
             ->groupBy('client_id')
             ->orderBy('last_case_date', 'desc')
             ->get();
@@ -228,10 +227,10 @@ class ClientCaseRepository extends BaseRepository
         }
 
         return $query->where(function ($q) {
-                $q->whereNotNull('ai_analysis')
-                    ->orWhereNotNull('action_plan')
-                    ->orWhereNotNull('context_overview');
-            })
+            $q->whereNotNull('ai_analysis')
+                ->orWhereNotNull('action_plan')
+                ->orWhereNotNull('context_overview');
+        })
             ->orderBy('created_at', 'asc')
             ->limit($limit)
             ->get();

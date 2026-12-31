@@ -24,25 +24,25 @@ class ClientCaseClientIdTest extends TestCase
     public function it_can_create_a_case_study_with_client_id()
     {
         $payload = [
-            'client_id'        => 'CLI-2026-99',
-            'client_alias'     => 'Acme Global',
-            'case_reference'   => 'REF-1001',
+            'client_id' => 'CLI-2026-99',
+            'client_alias' => 'Acme Global',
+            'case_reference' => 'REF-1001',
             'context_overview' => 'High stakes contract renegotiation',
-            'case_details'     => [
+            'case_details' => [
                 'objectives' => 'Lower fees by 15%',
             ],
         ];
 
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/client-cases', $payload, [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
         $response->assertStatus(200);
         $this->assertDatabaseHas('client_cases', [
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLI-2026-99',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLI-2026-99',
             'client_alias' => 'Acme Global',
         ]);
 
@@ -54,27 +54,27 @@ class ClientCaseClientIdTest extends TestCase
     public function it_can_update_a_case_study_client_id()
     {
         $case = ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLI-OLD',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLI-OLD',
             'client_alias' => 'Old Client',
         ]);
 
         $payload = [
-            'id'           => $case->id,
-            'client_id'    => 'CLI-NEW',
+            'id' => $case->id,
+            'client_id' => 'CLI-NEW',
             'client_alias' => 'Updated Client',
         ];
 
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/client-cases', $payload, [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
         $response->assertStatus(200);
         $this->assertDatabaseHas('client_cases', [
-            'id'           => $case->id,
-            'client_id'    => 'CLI-NEW',
+            'id' => $case->id,
+            'client_id' => 'CLI-NEW',
             'client_alias' => 'Updated Client',
         ]);
     }
@@ -83,20 +83,20 @@ class ClientCaseClientIdTest extends TestCase
     public function it_can_filter_cases_by_client_id()
     {
         ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLIENT-AAA',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLIENT-AAA',
             'client_alias' => 'Alpha Inc',
         ]);
 
         ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLIENT-BBB',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLIENT-BBB',
             'client_alias' => 'Beta LLC',
         ]);
 
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases?client_id=CLIENT-AAA', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -112,16 +112,16 @@ class ClientCaseClientIdTest extends TestCase
         $repo = app(ClientCaseRepository::class);
 
         $case1 = ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLIENT-XYZ',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLIENT-XYZ',
             'client_alias' => 'XYZ Corp',
-            'ai_analysis'  => ['ai_recommendations' => ['Anchor high']],
-            'action_plan'  => ['executive_summary' => 'Initial plan'],
+            'ai_analysis' => ['ai_recommendations' => ['Anchor high']],
+            'action_plan' => ['executive_summary' => 'Initial plan'],
         ]);
 
         $case2 = ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLIENT-XYZ',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLIENT-XYZ',
             'client_alias' => 'XYZ Corp Phase 2',
         ]);
 
@@ -135,34 +135,34 @@ class ClientCaseClientIdTest extends TestCase
     public function it_can_get_distinct_clients_dropdown_list()
     {
         ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLIENT-001',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLIENT-001',
             'client_alias' => 'Alpha Corp Initial',
         ]);
 
         ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLIENT-001',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLIENT-001',
             'client_alias' => 'Alpha Corp Updated',
         ]);
 
         ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLIENT-002',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLIENT-002',
             'client_alias' => 'Beta LLC',
         ]);
 
         // Another user's client (should not appear)
         $otherUser = User::factory()->create();
         ClientCase::create([
-            'user_id'      => $otherUser->id,
-            'client_id'    => 'CLIENT-OTHER',
+            'user_id' => $otherUser->id,
+            'client_id' => 'CLIENT-OTHER',
             'client_alias' => 'Other Corp',
         ]);
 
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases/clients', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -185,7 +185,7 @@ class ClientCaseClientIdTest extends TestCase
     {
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases/check-client-id?client_id=CLI-NEW-99', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -202,20 +202,20 @@ class ClientCaseClientIdTest extends TestCase
     public function it_can_check_client_id_when_already_in_use()
     {
         ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLI-EXISTING',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLI-EXISTING',
             'client_alias' => 'Existing Company Inc',
         ]);
 
         ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLI-EXISTING',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLI-EXISTING',
             'client_alias' => 'Existing Company Inc Phase 2',
         ]);
 
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases/check-client-id?client_id=CLI-EXISTING', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -234,7 +234,7 @@ class ClientCaseClientIdTest extends TestCase
     {
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases/check-client-id', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -247,11 +247,11 @@ class ClientCaseClientIdTest extends TestCase
         \Illuminate\Support\Facades\Queue::fake();
 
         $case = ClientCase::create([
-            'user_id'          => $this->user->id,
-            'client_alias'     => 'Acme Tech',
+            'user_id' => $this->user->id,
+            'client_alias' => 'Acme Tech',
             'context_overview' => 'Overview text',
-            'case_details'     => [],
-            'ai_analysis'      => [
+            'case_details' => [],
+            'ai_analysis' => [
                 'ai_recommendations' => ['Anchor high'],
             ],
         ]);
@@ -260,7 +260,7 @@ class ClientCaseClientIdTest extends TestCase
             ->postJson('/api/ai/generate-plan', [
                 'case_id' => $case->id,
             ], [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -275,11 +275,11 @@ class ClientCaseClientIdTest extends TestCase
         \Illuminate\Support\Facades\Queue::fake();
 
         $case = ClientCase::create([
-            'user_id'          => $this->user->id,
-            'client_alias'     => 'Acme Tech',
+            'user_id' => $this->user->id,
+            'client_alias' => 'Acme Tech',
             'context_overview' => 'Overview text',
-            'case_details'     => [],
-            'ai_analysis'      => [
+            'case_details' => [],
+            'ai_analysis' => [
                 'ai_recommendations' => ['Anchor high'],
             ],
         ]);
@@ -288,10 +288,10 @@ class ClientCaseClientIdTest extends TestCase
 
         $response = $this->actingAs($this->user, 'api')
             ->postJson('/api/ai/generate-plan', [
-                'case_id'       => $case->id,
+                'case_id' => $case->id,
                 'user_question' => $userQuestion,
             ], [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -303,6 +303,7 @@ class ClientCaseClientIdTest extends TestCase
             $reflection = new \ReflectionClass($job);
             $property = $reflection->getProperty('userQuestion');
             $property->setAccessible(true);
+
             return $property->getValue($job) === $userQuestion;
         });
     }
@@ -311,25 +312,25 @@ class ClientCaseClientIdTest extends TestCase
     public function it_can_filter_cases_by_rating_range()
     {
         ClientCase::create([
-            'user_id'      => $this->user->id,
+            'user_id' => $this->user->id,
             'client_alias' => 'Case 2 stars',
-            'plan_rating'  => 2,
+            'plan_rating' => 2,
         ]);
         ClientCase::create([
-            'user_id'      => $this->user->id,
+            'user_id' => $this->user->id,
             'client_alias' => 'Case 4 stars',
-            'plan_rating'  => 4,
+            'plan_rating' => 4,
         ]);
         ClientCase::create([
-            'user_id'      => $this->user->id,
+            'user_id' => $this->user->id,
             'client_alias' => 'Case 5 stars',
-            'plan_rating'  => 5,
+            'plan_rating' => 5,
         ]);
 
         // Range 3 to 5 should match 4 and 5
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases?rating_from=3&rating_to=5', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -346,19 +347,19 @@ class ClientCaseClientIdTest extends TestCase
     public function it_can_filter_cases_by_minimum_rating()
     {
         ClientCase::create([
-            'user_id'      => $this->user->id,
+            'user_id' => $this->user->id,
             'client_alias' => 'Case 1 star',
-            'plan_rating'  => 1,
+            'plan_rating' => 1,
         ]);
         ClientCase::create([
-            'user_id'      => $this->user->id,
+            'user_id' => $this->user->id,
             'client_alias' => 'Case 4 stars',
-            'plan_rating'  => 4,
+            'plan_rating' => 4,
         ]);
 
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases?rating_from=4', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -372,19 +373,19 @@ class ClientCaseClientIdTest extends TestCase
     public function it_preserves_exact_rating_filter_when_no_range_provided()
     {
         ClientCase::create([
-            'user_id'      => $this->user->id,
+            'user_id' => $this->user->id,
             'client_alias' => 'Case 3 stars',
-            'plan_rating'  => 3,
+            'plan_rating' => 3,
         ]);
         ClientCase::create([
-            'user_id'      => $this->user->id,
+            'user_id' => $this->user->id,
             'client_alias' => 'Case 4 stars',
-            'plan_rating'  => 4,
+            'plan_rating' => 4,
         ]);
 
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases?rating=4', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -397,13 +398,13 @@ class ClientCaseClientIdTest extends TestCase
     /** @test */
     public function it_can_filter_cases_by_date_range()
     {
-        $oldCase = new ClientCase();
+        $oldCase = new ClientCase;
         $oldCase->user_id = $this->user->id;
         $oldCase->client_alias = 'Old Case';
         $oldCase->created_at = '2026-01-10 12:00:00';
         $oldCase->save();
 
-        $targetCase = new ClientCase();
+        $targetCase = new ClientCase;
         $targetCase->user_id = $this->user->id;
         $targetCase->client_alias = 'Target Case';
         $targetCase->created_at = '2026-06-15 10:30:00';
@@ -411,7 +412,7 @@ class ClientCaseClientIdTest extends TestCase
 
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases?from_date=2026-06-01&to_date=2026-06-30', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -424,13 +425,13 @@ class ClientCaseClientIdTest extends TestCase
     /** @test */
     public function it_can_filter_cases_by_single_date()
     {
-        $case1 = new ClientCase();
+        $case1 = new ClientCase;
         $case1->user_id = $this->user->id;
         $case1->client_alias = 'Case on June 1';
         $case1->created_at = '2026-06-01 12:00:00';
         $case1->save();
 
-        $case2 = new ClientCase();
+        $case2 = new ClientCase;
         $case2->user_id = $this->user->id;
         $case2->client_alias = 'Case on June 15';
         $case2->created_at = '2026-06-15 15:30:00';
@@ -438,7 +439,7 @@ class ClientCaseClientIdTest extends TestCase
 
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases?date=2026-06-15', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -451,7 +452,7 @@ class ClientCaseClientIdTest extends TestCase
     /** @test */
     public function it_can_filter_clients_by_single_date()
     {
-        $client1 = new \App\Models\Client();
+        $client1 = new \App\Models\Client;
         $client1->user_id = $this->user->id;
         $client1->client_id = 'CLI-DATE-1';
         $client1->client_alias = 'Client June 1';
@@ -459,7 +460,7 @@ class ClientCaseClientIdTest extends TestCase
         $client1->updated_at = '2026-06-01 09:00:00';
         $client1->save();
 
-        $client2 = new \App\Models\Client();
+        $client2 = new \App\Models\Client;
         $client2->user_id = $this->user->id;
         $client2->client_id = 'CLI-DATE-2';
         $client2->client_alias = 'Client June 20';
@@ -469,7 +470,7 @@ class ClientCaseClientIdTest extends TestCase
 
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/clients?date=2026-06-20', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -482,13 +483,13 @@ class ClientCaseClientIdTest extends TestCase
     /** @test */
     public function it_can_search_cases_by_date_in_search_parameter()
     {
-        $case1 = new ClientCase();
+        $case1 = new ClientCase;
         $case1->user_id = $this->user->id;
         $case1->client_alias = 'Case for Day 1';
         $case1->created_at = '2026-08-01 10:00:00';
         $case1->save();
 
-        $case2 = new ClientCase();
+        $case2 = new ClientCase;
         $case2->user_id = $this->user->id;
         $case2->client_alias = 'Case for Day 2';
         $case2->created_at = '2026-08-15 14:00:00';
@@ -496,7 +497,7 @@ class ClientCaseClientIdTest extends TestCase
 
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/client-cases?search=2026-08-15', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -509,7 +510,7 @@ class ClientCaseClientIdTest extends TestCase
     /** @test */
     public function it_can_search_clients_by_date_in_search_parameter()
     {
-        $client1 = new \App\Models\Client();
+        $client1 = new \App\Models\Client;
         $client1->user_id = $this->user->id;
         $client1->client_id = 'SRCH-1';
         $client1->client_alias = 'Client Day 1';
@@ -517,7 +518,7 @@ class ClientCaseClientIdTest extends TestCase
         $client1->updated_at = '2026-08-01 10:00:00';
         $client1->save();
 
-        $client2 = new \App\Models\Client();
+        $client2 = new \App\Models\Client;
         $client2->user_id = $this->user->id;
         $client2->client_id = 'SRCH-2';
         $client2->client_alias = 'Client Day 2';
@@ -527,7 +528,7 @@ class ClientCaseClientIdTest extends TestCase
 
         $response = $this->actingAs($this->user, 'api')
             ->getJson('/api/clients?search=2026-08-15', [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -537,4 +538,3 @@ class ClientCaseClientIdTest extends TestCase
         $this->assertEquals('Client Day 2', $data[0]['client_alias']);
     }
 }
-

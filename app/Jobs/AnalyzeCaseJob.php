@@ -2,7 +2,6 @@
 
 namespace App\Jobs;
 
-use App\General\General;
 use App\Models\AiJob;
 use App\Models\ClientCase;
 use App\Repositories\Api\NotificationsRepository;
@@ -46,25 +45,27 @@ class AnalyzeCaseJob implements ShouldQueue
         $aiJob = AiJob::find($this->aiJobId);
         if (! $aiJob) {
             Log::error('[AnalyzeCaseJob] AiJob record not found', ['ai_job_id' => $this->aiJobId]);
+
             return;
         }
 
         $clientCase = ClientCase::find($this->caseId);
         if (! $clientCase) {
             $this->markFailed($aiJob, $notificationsRepo, 'Case not found.');
+
             return;
         }
 
         $aiJob->update(['status' => 'processing']);
 
-         Log::info("user id is ".$this->userId);
-         Log::info("case id is ".$this->caseId);
+        Log::info('user id is '.$this->userId);
+        Log::info('case id is '.$this->caseId);
 
         $pythonUrl = config('services.pdf_service.base_url');
-        $endpoint  = rtrim($pythonUrl, '/') . '/analyze-case';
+        $endpoint = rtrim($pythonUrl, '/').'/analyze-case';
 
         // Build user profile if full profiling is enabled
-        $user        = $clientCase->user;
+        $user = $clientCase->user;
         $userProfile = ($this->isFullProfile && $user) ? $user->getAiBehaviorProfile() : '';
 
         // Retrieve historical cases for this client if client_id exists
@@ -83,14 +84,14 @@ class AnalyzeCaseJob implements ShouldQueue
 
             foreach ($prevCases as $prev) {
                 $clientHistory[] = [
-                    'case_reference'      => $prev->case_reference,
-                    'client_alias'        => $prev->client_alias,
-                    'context_overview'    => $prev->context_overview,
-                    'ai_recommendations'  => $prev->ai_analysis['ai_recommendations'] ?? [],
-                    'ai_challenges'       => $prev->ai_analysis['ai_challenges'] ?? [],
+                    'case_reference' => $prev->case_reference,
+                    'client_alias' => $prev->client_alias,
+                    'context_overview' => $prev->context_overview,
+                    'ai_recommendations' => $prev->ai_analysis['ai_recommendations'] ?? [],
+                    'ai_challenges' => $prev->ai_analysis['ai_challenges'] ?? [],
                     'action_plan_summary' => $prev->action_plan['executive_summary'] ?? null,
-                    'plan_rating'         => $prev->plan_rating,
-                    'date'                => $prev->created_at?->format('Y-m-d'),
+                    'plan_rating' => $prev->plan_rating,
+                    'date' => $prev->created_at?->format('Y-m-d'),
                 ];
             }
         }
@@ -101,11 +102,11 @@ class AnalyzeCaseJob implements ShouldQueue
         }
 
         $payload = [
-            'client_alias'     => $clientCase->client_alias ?? 'Client',
+            'client_alias' => $clientCase->client_alias ?? 'Client',
             'context_overview' => $clientCase->context_overview ?? '',
-            'case_details'     => $caseDetails,
-            'user_profile'     => $userProfile,
-            'client_history'   => $clientHistory,
+            'case_details' => $caseDetails,
+            'user_profile' => $userProfile,
+            'client_history' => $clientHistory,
         ];
 
         $lastError = 'Unknown error.';
@@ -116,19 +117,25 @@ class AnalyzeCaseJob implements ShouldQueue
 
             try {
                 $payload['lang'] = $this->locale;
-                $response = Http::timeout(900)->withHeaders([
-                    'Accept-Language' => $this->locale
-                ])->withOptions([
+                $headers = [
+                    'Accept-Language' => $this->locale,
+                ];
+                if ($secret = config('services.pdf_service.secret')) {
+                    $headers['X-Service-Token'] = $secret;
+                }
+
+                $response = Http::timeout(900)->withHeaders($headers)->withOptions([
                     'curl' => [
-                        CURLOPT_TIMEOUT        => 900,
+                        CURLOPT_TIMEOUT => 900,
                         CURLOPT_CONNECTTIMEOUT => 60,
                     ],
                 ])->post($endpoint, $payload);
 
                 if (! $response->successful()) {
-                    $lastError = 'Python service HTTP error: ' . $response->status() . ' - ' . $response->body();
+                    $lastError = 'Python service HTTP error: '.$response->status().' - '.$response->body();
                     Log::warning("[AnalyzeCaseJob] Attempt {$attempt} HTTP error", ['error' => $lastError]);
                     $this->sleepBetweenRetries($attempt);
+
                     continue;
                 }
 
@@ -139,13 +146,14 @@ class AnalyzeCaseJob implements ShouldQueue
                     $lastError = $analysisData['error'] ?? 'AI returned empty/invalid response.';
                     Log::warning("[AnalyzeCaseJob] Attempt {$attempt} AI error", ['error' => $lastError]);
                     $this->sleepBetweenRetries($attempt);
+
                     continue;
                 }
 
                 // Success — save result
                 $clientCase->ai_analysis = $analysisData;
                 $clientCase->save();
-                
+
                 $aiJob->update([
                     'status' => 'completed',
                     'result' => $analysisData,
@@ -159,6 +167,7 @@ class AnalyzeCaseJob implements ShouldQueue
                 // );
 
                 Log::info("[AnalyzeCaseJob] Completed successfully for case #{$this->caseId}");
+
                 return;
 
             } catch (\Exception $e) {
@@ -183,7 +192,7 @@ class AnalyzeCaseJob implements ShouldQueue
     private function markFailed(AiJob $aiJob, NotificationsRepository $notificationsRepo, string $error, string $alias = ''): void
     {
         $aiJob->update([
-            'status'        => 'failed',
+            'status' => 'failed',
             'error_message' => $error,
         ]);
 
@@ -196,7 +205,7 @@ class AnalyzeCaseJob implements ShouldQueue
                 $aiJob
             );
         } catch (\Exception $refEx) {
-            Log::warning('[AnalyzeCaseJob] Failed to refund quota on failure: ' . $refEx->getMessage());
+            Log::warning('[AnalyzeCaseJob] Failed to refund quota on failure: '.$refEx->getMessage());
         }
 
         $caseLabel = $alias ? "for case \"{$alias}\"" : '';
@@ -214,13 +223,13 @@ class AnalyzeCaseJob implements ShouldQueue
     {
         Log::error('[AnalyzeCaseJob] Job hard-failed (queue level)', [
             'ai_job_id' => $this->aiJobId,
-            'error'     => $exception->getMessage(),
+            'error' => $exception->getMessage(),
         ]);
 
         $aiJob = AiJob::find($this->aiJobId);
         if ($aiJob && $aiJob->status !== 'completed') {
             $aiJob->update([
-                'status'        => 'failed',
+                'status' => 'failed',
                 'error_message' => $exception->getMessage(),
             ]);
         }

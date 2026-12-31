@@ -63,18 +63,24 @@
                                                         <td>{{ $user->phone_no ?? '-' }}</td>
                                                         <td>{{ $user->created_at ? $user->created_at->format('d M Y, h:i A') : '-' }}</td>
                                                         <td>
-                                                            <a href="{{ route('business.users.approve', $user->id) }}"
-                                                                style="font-size: 20px; color:#2eca6a !important;"
-                                                                class="text-success me-2"
-                                                                title="{{ __('messages.approve') }}">
-                                                                <i class="bi bi-check-circle-fill"></i>
-                                                            </a>
-                                                            <a href="{{ route('business.users.reject', $user->id) }}"
-                                                                style="font-size: 20px; color:#EE6C4D !important;"
-                                                                class="text-danger"
-                                                                title="{{ __('messages.reject') }}">
-                                                                <i class="bi bi-x-circle-fill"></i>
-                                                            </a>
+                                                            <form method="POST" action="{{ route('business.users.approve', $user->id) }}" class="d-inline">
+                                                                @csrf
+                                                                <button type="submit"
+                                                                    style="font-size: 20px; color:#2eca6a !important;"
+                                                                    class="btn btn-link p-0 border-0 text-success me-2"
+                                                                    title="{{ __('messages.approve') }}">
+                                                                    <i class="bi bi-check-circle-fill"></i>
+                                                                </button>
+                                                            </form>
+                                                            <form method="POST" action="{{ route('business.users.reject', $user->id) }}" class="d-inline">
+                                                                @csrf
+                                                                <button type="submit"
+                                                                    style="font-size: 20px; color:#EE6C4D !important;"
+                                                                    class="btn btn-link p-0 border-0 text-danger"
+                                                                    title="{{ __('messages.reject') }}">
+                                                                    <i class="bi bi-x-circle-fill"></i>
+                                                                </button>
+                                                            </form>
                                                         </td>
                                                     </tr>
                                                 @endforeach

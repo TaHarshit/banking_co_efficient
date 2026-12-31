@@ -2,17 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Classes\Api\EmailSubscribeCls;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Http\Request;
-use App\Http\Controllers\Controller;
 use App\Classes\Api\UserCls;
 use App\General\General;
+use App\Http\Controllers\Controller;
 use App\Models\User;
-use Carbon\Carbon;
-use Auth;
-use DB;
-
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 
 class UserController extends Controller
@@ -26,85 +21,104 @@ class UserController extends Controller
 
     public function SignUp(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->SignUp($postData, $request);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->SignUp($postData, $request);
+
         return get_response($request, $data);
     }
 
     public function Login(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->Login($postData);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->Login($postData);
+
         return get_response($request, $data);
     }
 
     public function GetStatus(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->GetStatus();
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->GetStatus();
+
         return get_response($request, $data);
     }
 
     public function GetProfile(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->GetProfile($postData);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->GetProfile($postData);
+
         return get_response($request, $data);
     }
 
     public function ForgotPassword(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->ForgotPassword($postData);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->ForgotPassword($postData);
+
         return get_response($request, $data);
     }
 
     public function ChangePassword(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->ChangePassword($postData);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->ChangePassword($postData);
+
         return get_response($request, $data);
     }
 
     public function GetSetting(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->GetSetting($postData, $request);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->GetSetting($postData, $request);
+
         return get_response($request, $data);
     }
 
     public function DeleteAccount(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->DeleteAccount($postData);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->DeleteAccount($postData);
+
+        return get_response($request, $data);
+    }
+
+    public function ExportData(Request $request)
+    {
+        $data = $this->UserCls->ExportData();
+
         return get_response($request, $data);
     }
 
     public function Logout(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->Logout($postData);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->Logout($postData);
+
         return get_response($request, $data);
     }
 
     public function CompleteProfile(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->CompleteProfile($postData, $request);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->CompleteProfile($postData, $request);
+
         return get_response($request, $data);
     }
 
     public function JoinBusiness(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->JoinBusiness($postData);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->JoinBusiness($postData);
+
         return get_response($request, $data);
     }
 
     public function UpdateProfileImages(Request $request)
     {
-        $postData     = General::stripRequest($request->all());
-        $data         = $this->UserCls->UpdateProfileImages($postData, $request);
+        $postData = General::stripRequest($request->all());
+        $data = $this->UserCls->UpdateProfileImages($postData, $request);
+
         return get_response($request, $data);
     }
 
@@ -125,7 +139,7 @@ class UserController extends Controller
                     ->mixedCase()
                     ->letters()
                     ->numbers()
-                    ->symbols()
+                    ->symbols(),
             ],
         ]);
 
@@ -133,24 +147,65 @@ class UserController extends Controller
             return view('users.resetpassword', [
                 'token' => $request->token,
                 'message' => $validator->errors()->first(),
-                'icon' => 'danger'
+                'icon' => 'danger',
             ]);
         }
 
         $response = $this->UserCls->ResetPassword($request->all());
-        
+
         if ($response['code'] == 200) {
             return view('users.resetpassword', [
                 'token' => $request->token,
                 'message' => 'Password reset successfully. You can now log in to the app.',
-                'icon' => 'success'
+                'icon' => 'success',
             ]);
         } else {
             return view('users.resetpassword', [
                 'token' => $request->token,
                 'message' => $response['message'],
-                'icon' => 'danger'
+                'icon' => 'danger',
             ]);
         }
+    }
+
+    public function subscribe(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|email|max:255',
+            'name' => 'nullable|string|max:150',
+        ]);
+
+        if ($validator->fails()) {
+            return get_response($request, General::setResponse('VALIDATION_ERROR', $validator->errors()->first()));
+        }
+
+        $email = strtolower(trim((string) $request->input('email')));
+        $name = trim((string) $request->input('name', ''));
+
+        \App\Models\EmailSubscribe::updateOrCreate(
+            ['email' => $email],
+            ['name' => $name !== '' ? $name : null, 'is_subscribed' => 1]
+        );
+        User::where('email', $email)->update(['subscribe_newsletter' => 1]);
+
+        return get_response($request, General::setResponse('SUCCESS', 'Subscribed successfully.'));
+    }
+
+    public function unsubscribe(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|email|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return get_response($request, General::setResponse('VALIDATION_ERROR', $validator->errors()->first()));
+        }
+
+        $email = strtolower(trim((string) $request->input('email')));
+
+        \App\Models\EmailSubscribe::where('email', $email)->update(['is_subscribed' => 0]);
+        User::where('email', $email)->update(['subscribe_newsletter' => 0]);
+
+        return get_response($request, General::setResponse('SUCCESS', 'Unsubscribed successfully.'));
     }
 }

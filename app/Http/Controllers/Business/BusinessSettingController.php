@@ -44,8 +44,8 @@ class BusinessSettingController extends Controller
                 $business->id,
                 'Updated institution privacy policy',
                 [
-                    'has_en' => !empty(trim(strip_tags($request->privacy_policy ?? ''))),
-                    'has_fr' => !empty(trim(strip_tags($request->privacy_policy_fr ?? ''))),
+                    'has_en' => ! empty(trim(strip_tags($request->privacy_policy ?? ''))),
+                    'has_fr' => ! empty(trim(strip_tags($request->privacy_policy_fr ?? ''))),
                 ],
                 $business->id
             );

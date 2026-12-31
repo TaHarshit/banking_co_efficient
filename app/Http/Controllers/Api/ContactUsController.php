@@ -23,6 +23,7 @@ class ContactUsController extends Controller
     {
         $postData = General::stripRequest($request->all());
         $data = $this->ContactUsCls->Submit($postData);
+
         return get_response($request, $data);
     }
 }

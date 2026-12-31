@@ -24,7 +24,7 @@ class BankManagerExamScopingTest extends TestCase
     {
         return Business::create([
             'name' => $name,
-            'email' => strtolower($code) . '@example.com',
+            'email' => strtolower($code).'@example.com',
             'password' => Hash::make('BankPass123456!'),
             'business_code' => $code,
             'status' => 1,

@@ -22,7 +22,7 @@ class SetLocale
 
         // Get supported locales from config
         $supportedLocales = array_keys(config('localization.available_locales', ['en' => []]));
-        if (!in_array($locale, $supportedLocales)) {
+        if (! in_array($locale, $supportedLocales)) {
             $locale = config('localization.default', 'en');
         }
 

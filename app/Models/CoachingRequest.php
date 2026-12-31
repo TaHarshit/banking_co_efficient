@@ -60,4 +60,3 @@ class CoachingRequest extends Model
         return $this->hasOne(CoachingBooking::class);
     }
 }
-

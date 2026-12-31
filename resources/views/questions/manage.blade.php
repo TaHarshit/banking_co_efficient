@@ -46,7 +46,16 @@
                 cancelButtonText: '{{ __('messages.cancel') }}'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    window.location.href = url;
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = url;
+                    const token = document.createElement('input');
+                    token.type = 'hidden';
+                    token.name = '_token';
+                    token.value = '{{ csrf_token() }}';
+                    form.appendChild(token);
+                    document.body.appendChild(form);
+                    form.submit();
                 }
             })
         }

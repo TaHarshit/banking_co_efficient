@@ -29,8 +29,8 @@ class JoinBusinessApiTest extends TestCase
         $suffix = uniqid();
 
         return User::create(array_merge([
-            'name' => 'Test User ' . $suffix,
-            'username' => 'user_' . $suffix,
+            'name' => 'Test User '.$suffix,
+            'username' => 'user_'.$suffix,
             'email' => "user_{$suffix}@example.com",
             'password' => bcrypt('password'),
             'status' => 'active',
@@ -44,7 +44,7 @@ class JoinBusinessApiTest extends TestCase
 
         return Business::create(array_merge([
             'name' => 'Acme Corp',
-            'email' => 'acme_' . uniqid() . '@example.com',
+            'email' => 'acme_'.uniqid().'@example.com',
             'status' => 1,
             'plan_id' => $plan->id,
             'subscription_start_date' => now()->subDay(),
@@ -174,4 +174,3 @@ class JoinBusinessApiTest extends TestCase
         $this->assertEquals($biz1->id, $user->fresh()->business_id);
     }
 }
-

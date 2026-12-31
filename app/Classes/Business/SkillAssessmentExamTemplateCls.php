@@ -2,13 +2,12 @@
 
 namespace App\Classes\Business;
 
-use Illuminate\Support\Facades\Session;
 use App\Models\SkillAssessmentExamTemplate;
 use Exception;
+use Illuminate\Support\Facades\Session;
 
 class SkillAssessmentExamTemplateCls
 {
-
     /**
      * Get all exam templates
      */
@@ -94,8 +93,9 @@ class SkillAssessmentExamTemplateCls
 
             return redirect()->route('business.skill-assessment.exams');
         } catch (Exception $e) {
-            Session::flash('message', __('messages.something_went_wrong') ?? 'Something went wrong: ' . $e->getMessage());
+            Session::flash('message', __('messages.something_went_wrong') ?? 'Something went wrong: '.$e->getMessage());
             Session::flash('icon', 'danger');
+
             return redirect()->back()->withInput();
         }
     }
@@ -122,8 +122,9 @@ class SkillAssessmentExamTemplateCls
 
             return redirect()->route('business.skill-assessment.exams');
         } catch (Exception $e) {
-            Session::flash('message', __('messages.something_went_wrong') ?? 'Something went wrong: ' . $e->getMessage());
+            Session::flash('message', __('messages.something_went_wrong') ?? 'Something went wrong: '.$e->getMessage());
             Session::flash('icon', 'danger');
+
             return redirect()->route('business.skill-assessment.exams');
         }
     }
@@ -144,12 +145,12 @@ class SkillAssessmentExamTemplateCls
                 $statusText = $status ? 'Active' : 'Inactive';
                 logBusinessActivity('Skill Assessment', 'Status Change Exam', $id, "Changed exam template status to: {$statusText}", ['status' => $status], $businessId);
             }
+
             return 1;
         } catch (Exception $e) {
             return 0;
         }
     }
-
 
     /**
      * Get next order number
@@ -158,6 +159,7 @@ class SkillAssessmentExamTemplateCls
     {
         try {
             $maxOrder = SkillAssessmentExamTemplate::where('business_id', $businessId)->max('order');
+
             return ($maxOrder ?? 0) + 1;
         } catch (Exception $e) {
             return 1;

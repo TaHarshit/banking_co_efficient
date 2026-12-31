@@ -35,4 +35,3 @@ class SuggestCoachingTimeRequest extends FormRequest
         ];
     }
 }
-

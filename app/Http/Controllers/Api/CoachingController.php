@@ -28,8 +28,7 @@ class CoachingController extends Controller
         protected CoachingCalendarService $calendarService,
         protected CoachingBookingService $bookingService,
         protected CoachingStripeService $stripeService
-    ) {
-    }
+    ) {}
 
     /**
      * Screen 1: Coaching Home
@@ -108,7 +107,7 @@ class CoachingController extends Controller
         $maxEnd = $today->copy()->addDays(CoachingCalendarService::ROLLING_WINDOW_DAYS);
 
         if ($request->filled('month')) {
-            $monthStart = Carbon::parse($request->query('month') . '-01', $timezone)->startOfDay();
+            $monthStart = Carbon::parse($request->query('month').'-01', $timezone)->startOfDay();
             $start = $monthStart->lt($today) ? $today->copy() : $monthStart;
             $end = $monthStart->copy()->endOfMonth()->gt($maxEnd) ? $maxEnd->copy() : $monthStart->copy()->endOfMonth();
         } else {
@@ -294,7 +293,7 @@ class CoachingController extends Controller
         if (in_array($coachingRequest->status, ['confirmed', 'declined', 'cancelled'], true)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Cannot suggest another time for a ' . $coachingRequest->status . ' request.',
+                'message' => 'Cannot suggest another time for a '.$coachingRequest->status.' request.',
             ], 409);
         }
 
@@ -532,8 +531,7 @@ class CoachingController extends Controller
 
         return response($ics, 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="coaching-' . $booking->id . '.ics"',
+            'Content-Disposition' => 'attachment; filename="coaching-'.$booking->id.'.ics"',
         ]);
     }
 }
-

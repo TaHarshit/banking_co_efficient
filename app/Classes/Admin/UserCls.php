@@ -148,7 +148,7 @@ class UserCls
                 ];
 
                 foreach ($headers as $label => $key) {
-                    $sheet->setCellValue(Coordinate::stringFromColumnIndex($col).$row, $data[$key]);
+                    $sheet->setCellValue(Coordinate::stringFromColumnIndex($col).$row, sanitizeSpreadsheetCell($data[$key]));
                     $col++;
                 }
                 $row++;
@@ -285,26 +285,14 @@ class UserCls
     public function updateProfile($request, $image, $id)
     {
         try {
-
-            // if(!empty($image)){
-
-            //     if(Storage::exists('public/profile_image/'.Auth::user()->profile_image)){
-            //         Storage::delete('public/profile_image/'.Auth::user()->profile_image);
-            //     }
-
-            //     $ImageName = rand().time().'.'.$image->getClientOriginalExtension();
-            //     $image->storeAs('public/profile_image', $ImageName);
-
-            // } else {
-            //     $ImageName = Auth::user()->profile_image;
-            // }
+            $userId = Auth::id();
 
             $this->UserRep->updateProfile(
                 $request->name,
                 $request->surname,
                 $request->email,
                 $request->phone_no,
-                $id,
+                $userId,
                 $request->username,
                 $request->job_title,
                 $request->institution,
@@ -312,8 +300,9 @@ class UserCls
                 $request->year_of_experience
             );
 
-            if (trim($request->password) != '' && $id > 0) {
-                $this->UserRep->changePassword($request->password, $id);
+            $newPassword = (string) $request->input('password', '');
+            if (trim($newPassword) !== '') {
+                $this->UserRep->changePassword($newPassword, $userId);
             }
 
             Session::flash('message', 'Profile edited successfully');
@@ -353,9 +342,9 @@ class UserCls
                 // Generate password reset token
                 $token = Password::createToken($response);
 
-                // Send welcome email
+                // Send welcome email with setup link (never send plaintext password)
                 try {
-                    Mail::to($email)->send(new \App\Mail\UserWelcomeMail($response, $password, $token));
+                    Mail::to($email)->send(new \App\Mail\UserWelcomeMail($response, null, $token));
                 } catch (\Exception $e) {
                     // Log the error but continue
                     \Illuminate\Support\Facades\Log::error("Failed to send welcome email to $email: ".$e->getMessage());

@@ -17,6 +17,7 @@ class CoachingAdminWebTest extends TestCase
     use RefreshDatabase;
 
     protected User $admin;
+
     protected Coach $coach;
 
     protected function setUp(): void

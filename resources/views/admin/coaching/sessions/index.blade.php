@@ -94,7 +94,10 @@
                                     <td>
                                         <a href="{{ route('admin.coaching.sessions.edit', $session->id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
                                         <a href="{{ route('admin.coaching.attendees.index', ['session_id' => $session->id]) }}" class="btn btn-sm btn-outline-secondary">Attendees</a>
-                                        <a href="{{ route('admin.coaching.sessions.destroy', $session->id) }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this session?')">Delete</a>
+                                        <form method="POST" action="{{ route('admin.coaching.sessions.destroy', $session->id) }}" class="d-inline" onsubmit="return confirm('Delete this session?')">
+                                            @csrf
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                        </form>
                                     </td>
                                 </tr>
                             @empty

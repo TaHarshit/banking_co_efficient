@@ -10,7 +10,6 @@ use App\Models\Plans;
 use App\Models\User;
 use App\Models\UserSubscriptions;
 use App\Services\QuotaService;
-use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
@@ -34,8 +33,8 @@ class PlanEnforcementTest extends TestCase
         $suffix = uniqid();
 
         return User::create(array_merge([
-            'name' => 'Test User ' . $suffix,
-            'username' => 'user_' . $suffix,
+            'name' => 'Test User '.$suffix,
+            'username' => 'user_'.$suffix,
             'email' => "user_{$suffix}@example.com",
             'password' => bcrypt('password'),
             'status' => 'active',
@@ -183,7 +182,7 @@ class PlanEnforcementTest extends TestCase
 
         $repo = app(\App\Repositories\Api\UserSubscriptionsRepository::class);
         $repo->applyRechargeToSubscription($user, $sub, $recharge, [
-            'transaction_id' => 'tx_recharge_' . uniqid(),
+            'transaction_id' => 'tx_recharge_'.uniqid(),
             'purchase_from' => '0',
         ]);
 
@@ -204,7 +203,7 @@ class PlanEnforcementTest extends TestCase
         $case = ClientCase::create([
             'user_id' => $user->id,
             'client_alias' => 'Test Client',
-            'case_reference' => 'REF-' . uniqid(),
+            'case_reference' => 'REF-'.uniqid(),
             'context_overview' => 'ctx',
         ]);
 
@@ -232,7 +231,7 @@ class PlanEnforcementTest extends TestCase
     {
         $suffix = uniqid();
         $business = Business::create([
-            'name' => 'Org ' . $suffix,
+            'name' => 'Org '.$suffix,
             'email' => "org_{$suffix}@example.com",
             'status' => 1,
             'subscription_start_date' => now()->subDay(),
@@ -276,7 +275,7 @@ class PlanEnforcementTest extends TestCase
 
         $svc = app(UserSubscriptionsCls::class);
         $resp = $svc->CompletePayment([
-            'purchase_token' => 'fake_token_' . uniqid(),
+            'purchase_token' => 'fake_token_'.uniqid(),
             'product_id' => 'com.negomaster.yearly',
         ]);
 
@@ -291,7 +290,7 @@ class PlanEnforcementTest extends TestCase
         Config::set('services.apple_iap.sandbox_url', 'https://sandbox.itunes.apple.com/verifyReceipt');
         Config::set('app.env', 'testing');
 
-        $txId = 'apple_tx_' . uniqid();
+        $txId = 'apple_tx_'.uniqid();
         $user1 = $this->makeUser();
         $user2 = $this->makeUser();
 

@@ -26,7 +26,9 @@ class UserResponse extends Model
      * Response type constants
      */
     const TYPE_OPTION = 'option';
+
     const TYPE_TEXT = 'text';
+
     const TYPE_RATING = 'rating';
 
     /**

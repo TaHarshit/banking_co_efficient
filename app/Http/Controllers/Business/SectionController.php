@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Business;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Business\SectionCls;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -30,6 +30,7 @@ class SectionController extends Controller
     public function Index()
     {
         $sections = $this->SectionCls->GetAllSections($this->getBusinessId());
+
         return view('business.sections.manage', compact('sections'));
     }
 
@@ -39,6 +40,7 @@ class SectionController extends Controller
     public function Create()
     {
         $nextOrder = $this->SectionCls->GetNextOrder($this->getBusinessId());
+
         return view('business.sections.addedit', compact('nextOrder'));
     }
 
@@ -48,9 +50,10 @@ class SectionController extends Controller
     public function Edit($id)
     {
         $data = $this->SectionCls->GetSection($id, $this->getBusinessId());
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('business.sections');
         }
+
         return view('business.sections.addedit', compact('data'));
     }
 
@@ -65,6 +68,7 @@ class SectionController extends Controller
         ]);
 
         $id = $request->input('id', 0);
+
         return $this->SectionCls->StoreSection($request, $this->getBusinessId(), $id);
     }
 
@@ -83,6 +87,7 @@ class SectionController extends Controller
     {
         $orderedIds = $request->input('order', []);
         $result = $this->SectionCls->UpdateOrder($orderedIds, $this->getBusinessId());
+
         return response()->json(['success' => $result]);
     }
 
@@ -93,6 +98,7 @@ class SectionController extends Controller
     {
         $id = $request->input('id');
         $status = $request->input('status');
+
         return $this->SectionCls->ChangeStatus($id, $status, $this->getBusinessId());
     }
 }

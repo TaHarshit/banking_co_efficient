@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Business;
 use App\Models\CaseStudyQuestion;
-use App\Models\CaseStudyQuestionOption;
 use App\Models\Settings;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -29,7 +28,7 @@ class CaseStudyQuestionController extends Controller
         $selectedBusiness = $request->query('business_id');
 
         $settings = Settings::first();
-        if (!$settings) {
+        if (! $settings) {
             $settings = Settings::create([]);
         }
 
@@ -83,8 +82,8 @@ class CaseStudyQuestionController extends Controller
 
             for ($i = 0; $i < 3; $i++) {
                 $sec = $rawSections[$i] ?? [];
-                $titleEn = trim((string)($sec['title_en'] ?? ''));
-                $titleFr = trim((string)($sec['title_fr'] ?? ''));
+                $titleEn = trim((string) ($sec['title_en'] ?? ''));
+                $titleFr = trim((string) ($sec['title_fr'] ?? ''));
                 $points = $sec['points'] ?? [];
 
                 $cleanPoints = [];
@@ -92,8 +91,8 @@ class CaseStudyQuestionController extends Controller
 
                 if (is_array($points)) {
                     foreach ($points as $p) {
-                        $en = is_array($p) ? trim((string)($p['en'] ?? '')) : trim((string)$p);
-                        $fr = is_array($p) ? trim((string)($p['fr'] ?? '')) : '';
+                        $en = is_array($p) ? trim((string) ($p['en'] ?? '')) : trim((string) $p);
+                        $fr = is_array($p) ? trim((string) ($p['fr'] ?? '')) : '';
 
                         if ($en !== '' || $fr !== '') {
                             $cleanPoints[] = [
@@ -105,25 +104,25 @@ class CaseStudyQuestionController extends Controller
                     }
                 }
 
-                if ($titleEn !== '' || $titleFr !== '' || !empty($cleanPoints)) {
+                if ($titleEn !== '' || $titleFr !== '' || ! empty($cleanPoints)) {
                     $hasAnyContent = true;
                 }
 
                 $cleanSections[] = [
                     'id' => $i + 1,
-                    'title' => $titleEn ?: ($titleFr ?: 'Section ' . ($i + 1)),
+                    'title' => $titleEn ?: ($titleFr ?: 'Section '.($i + 1)),
                     'title_en' => $titleEn,
                     'title_fr' => $titleFr,
                     'points' => $cleanPoints,
                 ];
 
-                if ($titleEn !== '' || !empty($pointsEnOnly)) {
-                    $displayTitle = $titleEn ?: ('Section ' . ($i + 1));
+                if ($titleEn !== '' || ! empty($pointsEnOnly)) {
+                    $displayTitle = $titleEn ?: ('Section '.($i + 1));
                     $formattedLines[] = "=== {$displayTitle} ===";
                     foreach ($pointsEnOnly as $pt) {
                         $formattedLines[] = "• {$pt}";
                     }
-                    $formattedLines[] = "";
+                    $formattedLines[] = '';
                 }
             }
 
@@ -135,10 +134,10 @@ class CaseStudyQuestionController extends Controller
                     'policy_sections' => $hasAnyContent ? $cleanSections : null,
                     'business_policies_message' => $businessPoliciesMessage,
                 ]);
-                $msg = 'Policy sections for ' . $business->name . ' updated successfully.';
+                $msg = 'Policy sections for '.$business->name.' updated successfully.';
             } else {
                 $settings = Settings::first();
-                if (!$settings) {
+                if (! $settings) {
                     $settings = Settings::create([]);
                 }
                 $settings->update([
@@ -163,10 +162,10 @@ class CaseStudyQuestionController extends Controller
                     'business_policies_message' => $msg,
                     'policy_sections' => null,
                 ]);
-                $successMsg = 'Policy message for ' . $business->name . ' updated successfully.';
+                $successMsg = 'Policy message for '.$business->name.' updated successfully.';
             } else {
                 $settings = Settings::first();
-                if (!$settings) {
+                if (! $settings) {
                     $settings = Settings::create([]);
                 }
                 $settings->update([
@@ -185,6 +184,7 @@ class CaseStudyQuestionController extends Controller
     public function create()
     {
         $businesses = Business::orderBy('name')->get();
+
         return view('admin.case_study_questions.create', compact('businesses'));
     }
 
@@ -199,7 +199,7 @@ class CaseStudyQuestionController extends Controller
             'options' => 'required|array',
             'options.*.en' => 'required|string',
             'options.*.fr' => 'required|string',
-            'options.*.is_correct' => 'sometimes|boolean'
+            'options.*.is_correct' => 'sometimes|boolean',
         ]);
 
         $question = CaseStudyQuestion::create([
@@ -228,6 +228,7 @@ class CaseStudyQuestionController extends Controller
     {
         $question->load(['options', 'business']);
         $businesses = Business::orderBy('name')->get();
+
         return view('admin.case_study_questions.edit', compact('question', 'businesses'));
     }
 
@@ -242,7 +243,7 @@ class CaseStudyQuestionController extends Controller
             'options' => 'required|array',
             'options.*.en' => 'required|string',
             'options.*.fr' => 'required|string',
-            'options.*.is_correct' => 'sometimes|boolean'
+            'options.*.is_correct' => 'sometimes|boolean',
         ]);
 
         $question->update([
@@ -275,6 +276,7 @@ class CaseStudyQuestionController extends Controller
         $section = $question->section_name_en ?: $question->section_name;
         $question->delete();
         logAdminActivity('Business Policies', 'Delete', $id, "Deleted policy question from section: $section");
+
         return redirect()->route('admin.case_study_questions.index')->with('success', 'Question deleted successfully.');
     }
 
@@ -287,17 +289,21 @@ class CaseStudyQuestionController extends Controller
 
         $file = $request->file('file');
         $businessId = $request->filled('business_id') ? $request->business_id : null;
-        
+
         try {
-            $spreadsheet = IOFactory::load($file->getPathname());
+            $reader = IOFactory::createReaderForFile($file->getPathname());
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($file->getPathname());
             $worksheet = $spreadsheet->getActiveSheet();
-            $rows = $worksheet->toArray();
-            
+            $rows = array_slice($worksheet->toArray(), 0, 5001);
+
             // Remove header
             array_shift($rows);
 
             foreach ($rows as $row) {
-                if (empty($row[0])) continue; // skip if section name is empty
+                if (empty($row[0])) {
+                    continue;
+                } // skip if section name is empty
 
                 $question = CaseStudyQuestion::create([
                     'business_id' => $businessId,
@@ -309,7 +315,7 @@ class CaseStudyQuestionController extends Controller
                 ]);
 
                 // Option 1
-                if (!empty($row[3]) || !empty($row[4])) {
+                if (! empty($row[3]) || ! empty($row[4])) {
                     $question->options()->create([
                         'option_en' => $row[3] ?? '',
                         'option_fr' => $row[4] ?? '',
@@ -318,7 +324,7 @@ class CaseStudyQuestionController extends Controller
                 }
 
                 // Option 2
-                if (!empty($row[6]) || !empty($row[7])) {
+                if (! empty($row[6]) || ! empty($row[7])) {
                     $question->options()->create([
                         'option_en' => $row[6] ?? '',
                         'option_fr' => $row[7] ?? '',
@@ -327,7 +333,7 @@ class CaseStudyQuestionController extends Controller
                 }
 
                 // Option 3
-                if (!empty($row[9]) || !empty($row[10])) {
+                if (! empty($row[9]) || ! empty($row[10])) {
                     $question->options()->create([
                         'option_en' => $row[9] ?? '',
                         'option_fr' => $row[10] ?? '',
@@ -336,7 +342,7 @@ class CaseStudyQuestionController extends Controller
                 }
 
                 // Option 4
-                if (!empty($row[12]) || !empty($row[13])) {
+                if (! empty($row[12]) || ! empty($row[13])) {
                     $question->options()->create([
                         'option_en' => $row[12] ?? '',
                         'option_fr' => $row[13] ?? '',
@@ -345,11 +351,11 @@ class CaseStudyQuestionController extends Controller
                 }
             }
 
-            logAdminActivity('Business Policies', 'Import', null, "Imported policy questions from file: " . $file->getClientOriginalName());
+            logAdminActivity('Business Policies', 'Import', null, 'Imported policy questions from file: '.$file->getClientOriginalName());
 
             return redirect()->route('admin.case_study_questions.index')->with('success', 'Import successful!');
         } catch (\Exception $e) {
-            return redirect()->route('admin.case_study_questions.index')->with('error', 'Error during import: ' . $e->getMessage());
+            return redirect()->route('admin.case_study_questions.index')->with('error', 'Error during import: '.$e->getMessage());
         }
     }
 }

@@ -51,9 +51,10 @@ class UserApprovalController extends Controller
         $business = Auth::guard('business')->user();
 
         // Check if subscription is active
-        if (!$business->isSubscriptionActive()) {
+        if (! $business->isSubscriptionActive()) {
             Session::flash('message', 'Cannot approve user: Your business subscription is not active or has expired. Please contact admin.');
             Session::flash('icon', 'error');
+
             return redirect()->route('business.users.pending');
         }
 
@@ -61,9 +62,10 @@ class UserApprovalController extends Controller
             ->where('business_id', $business->id)
             ->first();
 
-        if (!$user) {
+        if (! $user) {
             Session::flash('message', 'User not found');
             Session::flash('icon', 'error');
+
             return redirect()->route('business.users.pending');
         }
 
@@ -72,9 +74,10 @@ class UserApprovalController extends Controller
             ->where('email', strtolower($user->email))
             ->exists();
 
-        if (!$isExistingEmployee && $business->getRemainingQuota() <= 0) {
-            Session::flash('message', 'Cannot approve user: Quota limit of ' . ($business->user_quota ?? 0) . ' seats reached. Please contact admin to increase quota.');
+        if (! $isExistingEmployee && $business->getRemainingQuota() <= 0) {
+            Session::flash('message', 'Cannot approve user: Quota limit of '.($business->user_quota ?? 0).' seats reached. Please contact admin to increase quota.');
             Session::flash('icon', 'error');
+
             return redirect()->route('business.users.pending');
         }
 
@@ -85,6 +88,7 @@ class UserApprovalController extends Controller
 
         Session::flash('message', 'User approved successfully');
         Session::flash('icon', 'success');
+
         return redirect()->route('business.users.pending');
     }
 
@@ -98,9 +102,10 @@ class UserApprovalController extends Controller
             ->where('business_id', $business->id)
             ->first();
 
-        if (!$user) {
+        if (! $user) {
             Session::flash('message', 'User not found');
             Session::flash('icon', 'error');
+
             return redirect()->route('business.users.pending');
         }
 
@@ -120,6 +125,7 @@ class UserApprovalController extends Controller
 
         Session::flash('message', 'User rejected');
         Session::flash('icon', 'success');
+
         return redirect()->route('business.users.pending');
     }
 
@@ -133,9 +139,10 @@ class UserApprovalController extends Controller
             ->where('business_id', $business->id)
             ->first();
 
-        if (!$user) {
+        if (! $user) {
             Session::flash('message', 'User not found');
             Session::flash('icon', 'error');
+
             return redirect()->route('business.users');
         }
 
@@ -155,6 +162,7 @@ class UserApprovalController extends Controller
 
         Session::flash('message', 'User removed from business');
         Session::flash('icon', 'success');
+
         return redirect()->route('business.users');
     }
 
@@ -175,13 +183,14 @@ class UserApprovalController extends Controller
             $userIds = is_array($decoded) ? $decoded : array_filter(explode(',', $userIds));
         }
 
-        $userIds = array_values(array_filter((array)$userIds, function ($id) {
-            return (int)$id > 0;
+        $userIds = array_values(array_filter((array) $userIds, function ($id) {
+            return (int) $id > 0;
         }));
 
         if (empty($userIds)) {
             Session::flash('message', 'No users selected');
             Session::flash('icon', 'warning');
+
             return redirect()->back();
         }
 
@@ -210,9 +219,10 @@ class UserApprovalController extends Controller
             Session::flash('message', "$count user(s) removed from business successfully");
             Session::flash('icon', 'success');
         } elseif ($action === 'approve') {
-            if (!$business->isSubscriptionActive()) {
+            if (! $business->isSubscriptionActive()) {
                 Session::flash('message', 'Cannot approve users: Business subscription is not active or has expired.');
                 Session::flash('icon', 'error');
+
                 return redirect()->back();
             }
 
@@ -225,7 +235,7 @@ class UserApprovalController extends Controller
                     ->where('email', strtolower($user->email))
                     ->exists();
 
-                if (!$isExistingEmployee && $business->getRemainingQuota() <= 0) {
+                if (! $isExistingEmployee && $business->getRemainingQuota() <= 0) {
                     break;
                 }
 
@@ -262,5 +272,4 @@ class UserApprovalController extends Controller
 
         return redirect()->back();
     }
-
 }

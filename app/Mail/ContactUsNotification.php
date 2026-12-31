@@ -3,7 +3,6 @@
 namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -28,15 +27,14 @@ class ContactUsNotification extends Mailable
      */
     public function envelope(): Envelope
     {
-        $prefix = !empty($this->contactData['business_name'])
-            ? '[' . $this->contactData['business_name'] . '] '
+        $prefix = ! empty($this->contactData['business_name'])
+            ? '['.$this->contactData['business_name'].'] '
             : '[Central Support] ';
 
         return new Envelope(
-            subject: $prefix . 'New Contact Request: ' . ($this->contactData['subject'] ?? 'No Subject'),
+            subject: $prefix.'New Contact Request: '.($this->contactData['subject'] ?? 'No Subject'),
         );
     }
-
 
     /**
      * Get the message content definition.

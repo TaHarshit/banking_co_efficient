@@ -2,21 +2,20 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\General\General;
 use App\Http\Controllers\Controller;
 use App\Models\ChatHistory;
 use App\Models\ChatSession;
-use App\General\General;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
 
 class PdfQuestionController extends Controller
 {
     /**
      * Ask a question and get answer from PDF
-     * 
-     * @param Request $request
+     *
      * @return \Illuminate\Http\Response
      */
     public function ask(Request $request)
@@ -32,11 +31,13 @@ class PdfQuestionController extends Controller
             // Validate the request with appropriate character limit (max 700 chars)
             $validated = $request->validate([
                 'question' => 'required|string|min:3|max:700',
-                'chat_session_id' => 'nullable|exists:chat_sessions,id,user_id,' . Auth::id(),
-                'history' => 'nullable|array'
+                'chat_session_id' => 'nullable|exists:chat_sessions,id,user_id,'.Auth::id(),
+                'history' => 'nullable|array|max:10',
+                'history.*.role' => 'required_with:history|string|in:user,assistant',
+                'history.*.content' => 'required_with:history|string|max:2000',
             ], [
                 'question.max' => 'Your question is too long (maximum 700 characters). Please keep it concise to avoid timeouts.',
-                'question.min' => 'Please enter at least 3 characters for your question.'
+                'question.min' => 'Please enter at least 3 characters for your question.',
             ]);
 
             // Atomic AI Assistant question quota check & deduction
@@ -66,7 +67,7 @@ class PdfQuestionController extends Controller
             } else {
                 $session = ChatSession::create([
                     'user_id' => Auth::id(),
-                    'title' => 'New Chat'
+                    'title' => 'New Chat',
                 ]);
                 $sessionId = $session->id;
             }
@@ -87,23 +88,28 @@ class PdfQuestionController extends Controller
 
             // Get Python service URL from environment or use default
             $pythonServiceUrl = config('services.pdf_service.url');
-            $timeoutSeconds   = (int) config('services.pdf_service.timeout', 90);
+            $timeoutSeconds = (int) config('services.pdf_service.timeout', 90);
 
             // Log the request without user content
             Log::info('PDF Question API called', [
-                'chat_session_id' => $sessionId
+                'chat_session_id' => $sessionId,
             ]);
 
             // Retrieve client language preference
             $locale = $request->input('lang', $request->header('Accept-Language', 'en'));
 
             // Call the Python microservice with configured timeout (default 90s)
-            $response = Http::timeout($timeoutSeconds)->connectTimeout(10)->withHeaders([
-                'Accept-Language' => $locale
-            ])->post($pythonServiceUrl, [
+            $headers = [
+                'Accept-Language' => $locale,
+            ];
+            if ($secret = config('services.pdf_service.secret')) {
+                $headers['X-Service-Token'] = $secret;
+            }
+
+            $response = Http::timeout($timeoutSeconds)->connectTimeout(10)->withHeaders($headers)->post($pythonServiceUrl, [
                 'question' => $question,
                 'history' => $history,
-                'lang' => $locale
+                'lang' => $locale,
             ]);
 
             // Check if the request was successful
@@ -125,13 +131,13 @@ class PdfQuestionController extends Controller
                         'answer' => $answer,
                         'suggestions' => $suggestions,
                         'images' => $images,
-                        'reference_pages' => $reference_pages
+                        'reference_pages' => $reference_pages,
                     ]);
 
                     // Auto-update title if it's default 'New Chat' and touch session to update timestamp
                     if ($session) {
                         if ($session->title === 'New Chat' || empty($session->title)) {
-                            $session->title = mb_substr($question, 0, 40) . (mb_strlen($question) > 40 ? '...' : '');
+                            $session->title = mb_substr($question, 0, 40).(mb_strlen($question) > 40 ? '...' : '');
                         }
                         $session->touch();
                     }
@@ -139,12 +145,12 @@ class PdfQuestionController extends Controller
                     Log::error('Failed to save chat history', ['error' => $e->getMessage()]);
                     // Don't fail the request if history storage fails
                 }
-                
+
                 $summary = $user ? $quotaService->getSummary($user) : [];
                 $apiResponse = General::setResponse('SUCCESS', 'Answer retrieved successfully');
                 $apiResponse['data'] = [
                     'answer' => $answer,
-                    'suggestions' => !empty($suggestions) ? $suggestions : 'No Suggestion',
+                    'suggestions' => ! empty($suggestions) ? $suggestions : 'No Suggestion',
                     'images' => $images,
                     'reference_pages' => $reference_pages,
                     'chat_session_id' => $sessionId,
@@ -190,13 +196,13 @@ class PdfQuestionController extends Controller
 
             Log::error('PDF Service Connection/Timeout Error', [
                 'url' => $pythonServiceUrl,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
             ]);
 
             $isTimeout = str_contains($e->getMessage(), 'timed out') || str_contains($e->getMessage(), '28');
             $errorMessage = $isTimeout
                 ? 'The AI assistant took too long to respond. Please try simplifying your question or asking in shorter sentences.'
-                : 'Cannot connect to PDF service (' . $pythonServiceUrl . '). Error: ' . $e->getMessage();
+                : 'The AI assistant service is temporarily unavailable. Please try again later.';
 
             $apiResponse = General::setResponse('OTHER_ERROR', $errorMessage);
 
@@ -212,7 +218,7 @@ class PdfQuestionController extends Controller
 
             Log::error('PDF Question API Error', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             $apiResponse = General::setResponse('OTHER_ERROR', 'An error occurred while processing your question');
@@ -223,8 +229,7 @@ class PdfQuestionController extends Controller
 
     /**
      * Get chat history for the authenticated user
-     * 
-     * @param Request $request
+     *
      * @return \Illuminate\Http\Response
      */
     public function getHistory(Request $request)
@@ -257,8 +262,7 @@ class PdfQuestionController extends Controller
 
     /**
      * List chat sessions for the authenticated user
-     * 
-     * @param Request $request
+     *
      * @return \Illuminate\Http\Response
      */
     public function getSessions(Request $request)
@@ -284,20 +288,19 @@ class PdfQuestionController extends Controller
 
     /**
      * Create a new chat session
-     * 
-     * @param Request $request
+     *
      * @return \Illuminate\Http\Response
      */
     public function createSession(Request $request)
     {
         try {
             $validated = $request->validate([
-                'title' => 'nullable|string|max:100'
+                'title' => 'nullable|string|max:100',
             ]);
 
             $session = ChatSession::create([
                 'user_id' => Auth::id(),
-                'title' => $validated['title'] ?? 'New Chat'
+                'title' => $validated['title'] ?? 'New Chat',
             ]);
 
             $apiResponse = General::setResponse('SUCCESS', 'Chat session created successfully');
@@ -321,16 +324,15 @@ class PdfQuestionController extends Controller
 
     /**
      * Rename an existing chat session
-     * 
-     * @param Request $request
+     *
      * @return \Illuminate\Http\Response
      */
     public function renameSession(Request $request)
     {
         try {
             $validated = $request->validate([
-                'chat_session_id' => 'required|exists:chat_sessions,id,user_id,' . Auth::id(),
-                'title' => 'required|string|min:1|max:100'
+                'chat_session_id' => 'required|exists:chat_sessions,id,user_id,'.Auth::id(),
+                'title' => 'required|string|min:1|max:100',
             ]);
 
             $session = ChatSession::findOrFail($validated['chat_session_id']);
@@ -357,22 +359,21 @@ class PdfQuestionController extends Controller
 
     /**
      * Delete a chat session and its history
-     * 
-     * @param Request $request
+     *
      * @return \Illuminate\Http\Response
      */
     public function deleteSession(Request $request)
     {
         try {
             $validated = $request->validate([
-                'chat_session_id' => 'required|exists:chat_sessions,id,user_id,' . Auth::id()
+                'chat_session_id' => 'required|exists:chat_sessions,id,user_id,'.Auth::id(),
             ]);
 
             $session = ChatSession::findOrFail($validated['chat_session_id']);
             $session->delete();
 
             $apiResponse = General::setResponse('SUCCESS', 'Chat session deleted successfully');
-            $apiResponse['data'] = (object)[];
+            $apiResponse['data'] = (object) [];
 
             return get_response($request, $apiResponse);
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -391,32 +392,26 @@ class PdfQuestionController extends Controller
 
     /**
      * Check if PDF service is running
-     * 
-     * @param Request $request
+     *
      * @return \Illuminate\Http\Response
      */
     public function status(Request $request)
     {
         try {
-            $pythonServiceUrl = config('services.pdf_service.url');
+            $baseUrl = rtrim((string) config('services.pdf_service.base_url', 'http://127.0.0.1:8001'), '/');
+            $headers = [];
+            if ($secret = config('services.pdf_service.secret')) {
+                $headers['X-Service-Token'] = $secret;
+            }
 
-            // Remove /ask from the URL if present
-            $baseUrl = str_replace('/ask', '', $pythonServiceUrl);
-
-            $response = Http::timeout(5)->get($baseUrl . '/docs');
+            $response = Http::timeout(5)->withHeaders($headers)->get($baseUrl.'/health');
 
             if ($response->successful()) {
                 $apiResponse = General::setResponse('SUCCESS', 'PDF service is running');
-                $apiResponse['data'] = [
-                    'service_url' => $baseUrl
-                ];
 
                 return get_response($request, $apiResponse);
             } else {
                 $apiResponse = General::setResponse('OTHER_ERROR', 'PDF service is not responding');
-                $apiResponse['data'] = [
-                    'service_url' => $baseUrl
-                ];
 
                 return get_response($request, $apiResponse);
             }
@@ -444,6 +439,7 @@ class PdfQuestionController extends Controller
         $text = preg_replace('/\(\s*\)/', '', $text);
         $text = preg_replace('/\[\s*\]/', '', $text);
         $text = preg_replace('/  +/', ' ', $text);
+
         return trim($text);
     }
 
@@ -461,10 +457,11 @@ class PdfQuestionController extends Controller
                 if (intval($p) > 1) {
                     $validPages[] = intval($p);
                 }
-            } else if (!in_array(trim((string)$p), ['1', '0', 'Unknown', 'None', ''])) {
+            } elseif (! in_array(trim((string) $p), ['1', '0', 'Unknown', 'None', ''])) {
                 $validPages[] = $p;
             }
         }
+
         return array_values(array_unique($validPages));
     }
 }

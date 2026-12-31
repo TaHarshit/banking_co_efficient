@@ -60,7 +60,16 @@
                 cancelButtonText: '{{ __('messages.cancel') ?? 'Cancel' }}'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    window.location.href = '{{ route('deleteallskillassessmentquestions', '') }}/' + sectionId;
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = '{{ route('deleteallskillassessmentquestions', '') }}/' + sectionId;
+                    const token = document.createElement('input');
+                    token.type = 'hidden';
+                    token.name = '_token';
+                    token.value = '{{ csrf_token() }}';
+                    form.appendChild(token);
+                    document.body.appendChild(form);
+                    form.submit();
                 }
             });
         }

@@ -19,7 +19,9 @@ class CoachingApiTest extends TestCase
     use RefreshDatabase;
 
     protected User $member;
+
     protected Coach $coach;
+
     protected array $headers = [];
 
     protected function setUp(): void

@@ -205,10 +205,13 @@
      </li>
      <li> <hr class="dropdown-divider"></li>-->
                     <li>
-                        <a class="dropdown-item d-flex align-items-center" href="{{ route('logout') }}">
-                            <i class="bi bi-box-arrow-right"></i>
-                            <span>{{ __('messages.sign_out') }}</span>
-                        </a>
+                        <form method="POST" action="{{ route('logout') }}" class="m-0">
+                            @csrf
+                            <button type="submit" class="dropdown-item d-flex align-items-center">
+                                <i class="bi bi-box-arrow-right"></i>
+                                <span>{{ __('messages.sign_out') }}</span>
+                            </button>
+                        </form>
                     </li>
                 </ul><!-- End Profile Dropdown Items -->
             </li><!-- End Profile Nav -->

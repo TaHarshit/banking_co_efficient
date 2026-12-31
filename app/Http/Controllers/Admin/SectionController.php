@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Admin\SectionCls;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 
 class SectionController extends Controller
@@ -21,6 +21,7 @@ class SectionController extends Controller
     public function ManageSections()
     {
         $sections = $this->SectionCls->GetAllSections();
+
         return view('sections.manage', compact('sections'));
     }
 
@@ -30,6 +31,7 @@ class SectionController extends Controller
     public function CreateSection()
     {
         $nextOrder = $this->SectionCls->GetNextOrder();
+
         return view('sections.addedit', compact('nextOrder'));
     }
 
@@ -39,9 +41,10 @@ class SectionController extends Controller
     public function UpdateSection($id)
     {
         $data = $this->SectionCls->GetSection($id);
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('managesections');
         }
+
         return view('sections.addedit', compact('data'));
     }
 
@@ -56,6 +59,7 @@ class SectionController extends Controller
         ]);
 
         $id = $request->input('id', 0);
+
         return $this->SectionCls->StoreSection($request, $id);
     }
 
@@ -74,6 +78,7 @@ class SectionController extends Controller
     {
         $orderedIds = $request->input('order', []);
         $result = $this->SectionCls->UpdateOrder($orderedIds);
+
         return response()->json(['success' => $result]);
     }
 
@@ -84,6 +89,7 @@ class SectionController extends Controller
     {
         $id = $request->input('id');
         $status = $request->input('status');
+
         return $this->SectionCls->ChangeStatus($id, $status);
     }
 }

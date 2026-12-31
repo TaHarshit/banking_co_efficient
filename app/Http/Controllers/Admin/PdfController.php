@@ -13,18 +13,18 @@ class PdfController extends Controller
 {
     /**
      * Show the PDF management page
-     * 
+     *
      * @return \Illuminate\View\View
      */
     public function index()
     {
-        // Check private storage first, fallback to deepseek data path
+        // Check private storage first, fallback to active PDF service data path
         $privatePath = storage_path('app/private/books/input_pdf.pdf');
-        $deepseekPath = base_path('pdf_service_deepseek/data/input_pdf.pdf');
+        $serviceDataPath = base_path('pdf_service/data/input_pdf.pdf');
 
-        $pdfPath = File::exists($privatePath) ? $privatePath : $deepseekPath;
+        $pdfPath = File::exists($privatePath) ? $privatePath : $serviceDataPath;
         $pdfExists = File::exists($pdfPath);
-        $pdfSize = $pdfExists ? round(File::size($pdfPath) / 1024 / 1024, 2) . ' MB' : 'Not found';
+        $pdfSize = $pdfExists ? round(File::size($pdfPath) / 1024 / 1024, 2).' MB' : 'Not found';
         $pdfModified = $pdfExists ? date('Y-m-d H:i:s', File::lastModified($pdfPath)) : 'N/A';
 
         $book = Book::where('is_active', true)->latest()->first();
@@ -35,15 +35,14 @@ class PdfController extends Controller
 
     /**
      * Upload and process a new PDF
-     * 
-     * @param Request $request
+     *
      * @return \Illuminate\Http\JsonResponse
      */
     public function upload(Request $request)
     {
         try {
             $request->validate([
-                'file' => 'required|mimes:pdf|max:20480' // 20MB max
+                'file' => 'required|mimes:pdf|max:20480', // 20MB max
             ]);
 
             $file = $request->file('file');
@@ -51,18 +50,18 @@ class PdfController extends Controller
 
             // 1. Save to secure private storage
             $privateStorageDir = storage_path('app/private/books');
-            if (!File::exists($privateStorageDir)) {
+            if (! File::exists($privateStorageDir)) {
                 File::makeDirectory($privateStorageDir, 0755, true);
             }
 
-            $privatePdfPath = $privateStorageDir . DIRECTORY_SEPARATOR . $fileName;
+            $privatePdfPath = $privateStorageDir.DIRECTORY_SEPARATOR.$fileName;
             $file->move($privateStorageDir, $fileName);
 
             $fileSize = File::size($privatePdfPath);
 
             // 2. Update or create Book record in database
             $book = Book::where('is_active', true)->latest()->first();
-            if (!$book) {
+            if (! $book) {
                 $book = Book::create([
                     'title' => 'Banking Co-efficient Guide',
                     'document_id' => Book::generateDocumentId(),
@@ -77,44 +76,48 @@ class PdfController extends Controller
             }
 
             // 3. Sync to Python AI microservice directory
-            $aiDataPath = base_path('pdf_service_deepseek/data');
-            if (!File::exists($aiDataPath)) {
+            $aiDataPath = base_path('pdf_service/data');
+            if (! File::exists($aiDataPath)) {
                 File::makeDirectory($aiDataPath, 0755, true);
             }
-            $aiPdfPath = $aiDataPath . DIRECTORY_SEPARATOR . $fileName;
+            $aiPdfPath = $aiDataPath.DIRECTORY_SEPARATOR.$fileName;
             File::copy($privatePdfPath, $aiPdfPath);
 
-            // 4. Run process_pdf.py for vector embedding index
-            $pythonExe = base_path('pdf_service_deepseek/venv/Scripts/python.exe');
+            // 4. Run process_all.py for vector embedding index
+            $pythonExe = base_path('pdf_service/venv/Scripts/python.exe');
             if (strtoupper(substr(PHP_OS, 0, 3)) !== 'WIN') {
-                $pythonExe = base_path('pdf_service_deepseek/venv/bin/python');
+                $pythonExe = base_path('pdf_service/venv/bin/python');
             }
-            $scriptPath = base_path('pdf_service_deepseek/scripts/process_pdf.py');
+            $scriptPath = base_path('pdf_service/scripts/process_all.py');
 
             putenv('PYTHONUTF8=1');
 
             $output = [];
             $returnVar = 0;
             if (File::exists($pythonExe) && File::exists($scriptPath)) {
-                $command = escapeshellarg($pythonExe) . " " . escapeshellarg($scriptPath) . " " . escapeshellarg($aiPdfPath);
-                exec($command . ' 2>&1', $output, $returnVar);
+                $command = escapeshellarg($pythonExe).' '.escapeshellarg($scriptPath).' '.escapeshellarg($aiPdfPath);
+                exec($command.' 2>&1', $output, $returnVar);
 
                 if ($returnVar !== 0) {
                     Log::error('PDF Processing Error', ['command' => $command, 'output' => $output]);
                 }
             }
 
-            // 5. Call Python service /reload
-            $pythonServiceUrl = config('services.pdf_service.url');
-            $baseUrl = str_replace('/ask', '', $pythonServiceUrl);
+            // 5. Call Python service health endpoint
+            $pythonServiceUrl = config('services.pdf_service.base_url', 'http://127.0.0.1:8001');
+            $baseUrl = rtrim($pythonServiceUrl, '/');
+            $headers = [];
+            if ($secret = config('services.pdf_service.secret')) {
+                $headers['X-Service-Token'] = $secret;
+            }
 
             try {
-                $response = Http::timeout(10)->post($baseUrl . '/reload');
+                $response = Http::timeout(10)->withHeaders($headers)->get($baseUrl.'/health');
                 $reloadSuccess = $response->successful();
-                $reloadResponse = $response->json();
+                $reloadResponse = $reloadSuccess ? ['status' => 'ok'] : ['status' => 'unhealthy'];
             } catch (\Exception $reqException) {
                 $reloadSuccess = false;
-                $reloadResponse = ['error' => $reqException->getMessage()];
+                $reloadResponse = ['error' => 'Service health check failed.'];
             }
 
             return response()->json([
@@ -123,24 +126,22 @@ class PdfController extends Controller
                 'document_id' => $book->document_id,
                 'reloaded' => $reloadSuccess,
                 'reload_details' => $reloadResponse,
-                'output' => array_slice($output, -10)
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'success' => false,
                 'message' => 'Validation failed',
-                'errors' => $e->errors()
+                'errors' => $e->errors(),
             ], 422);
         } catch (\Exception $e) {
             Log::error('PDF Upload Error', [
                 'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             return response()->json([
                 'success' => false,
                 'message' => 'An error occurred during upload',
-                'error' => $e->getMessage()
             ], 500);
         }
     }

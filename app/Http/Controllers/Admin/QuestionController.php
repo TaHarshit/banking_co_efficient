@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Admin\QuestionCls;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 
 class QuestionController extends Controller
@@ -21,11 +21,12 @@ class QuestionController extends Controller
     public function ManageQuestions($section_id)
     {
         $section = $this->QuestionCls->GetSection($section_id);
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('managesections');
         }
 
         $questions = $this->QuestionCls->GetQuestionsBySection($section_id);
+
         return view('questions.manage', compact('section', 'questions'));
     }
 
@@ -35,7 +36,7 @@ class QuestionController extends Controller
     public function CreateQuestion($section_id)
     {
         $section = $this->QuestionCls->GetSection($section_id);
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('managesections');
         }
 
@@ -51,7 +52,7 @@ class QuestionController extends Controller
     public function UpdateQuestion($id)
     {
         $data = $this->QuestionCls->GetQuestionWithOptions($id);
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('managesections');
         }
 
@@ -74,6 +75,7 @@ class QuestionController extends Controller
         ]);
 
         $id = $request->input('id', 0);
+
         return $this->QuestionCls->StoreQuestion($request, $id);
     }
 
@@ -92,8 +94,10 @@ class QuestionController extends Controller
     {
         $id = $request->input('id');
         $status = $request->input('status');
+
         return $this->QuestionCls->ChangeStatus($id, $status);
     }
+
     /**
      * Export questions
      */
@@ -114,6 +118,7 @@ class QuestionController extends Controller
 
         return $this->QuestionCls->ImportQuestions($request);
     }
+
     /**
      * Download example file
      */

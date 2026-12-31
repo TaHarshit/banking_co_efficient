@@ -39,8 +39,8 @@ class AppleIapStoreKit2Test extends TestCase
         $suffix = uniqid();
 
         return User::create(array_merge([
-            'name' => 'Test User ' . $suffix,
-            'username' => 'user_' . $suffix,
+            'name' => 'Test User '.$suffix,
+            'username' => 'user_'.$suffix,
             'email' => "user_{$suffix}@example.com",
             'password' => bcrypt('password'),
             'status' => 'active',
@@ -237,7 +237,7 @@ class AppleIapStoreKit2Test extends TestCase
         Config::set('services.apple_iap.sandbox_url', 'https://sandbox.itunes.apple.com/verifyReceipt');
         Config::set('app.env', 'testing');
 
-        $txId = 'legacy_tx_' . uniqid();
+        $txId = 'legacy_tx_'.uniqid();
         $user = $this->makeUser();
         $this->actingAs($user, 'api');
 
@@ -425,7 +425,7 @@ class AppleIapStoreKit2Test extends TestCase
         $clientCase = ClientCase::create([
             'user_id' => $user->id,
             'client_alias' => 'Acme',
-            'case_reference' => 'CASE-' . uniqid(),
+            'case_reference' => 'CASE-'.uniqid(),
             'context_overview' => 'Negotiation overview',
             'ai_analysis' => ['summary' => 'Existing summary'],
         ]);

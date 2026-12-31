@@ -68,10 +68,11 @@ class SectionRepository extends BaseRepository
             if ($update) {
                 logAdminActivity('Personalized Experience', 'Update Section', $id, "Updated section: {$sectionData['title_en']}", $sectionData);
             }
+
             return $update;
         } else {
             // Set order to max + 1 if not provided
-            if (!isset($data['order']) || $data['order'] == 0) {
+            if (! isset($data['order']) || $data['order'] == 0) {
                 $maxOrder = $this->model->whereNull('business_id')->max('order') ?? 0;
                 $sectionData['order'] = $maxOrder + 1;
             }
@@ -79,6 +80,7 @@ class SectionRepository extends BaseRepository
             if ($section) {
                 logAdminActivity('Personalized Experience', 'Add Section', $section->id, "Added new section: {$sectionData['title_en']}", $sectionData);
             }
+
             return $section;
         }
     }
@@ -94,6 +96,7 @@ class SectionRepository extends BaseRepository
         if ($delete) {
             logAdminActivity('Personalized Experience', 'Delete Section', $id, "Deleted section: $title");
         }
+
         return $delete;
     }
 
@@ -105,7 +108,8 @@ class SectionRepository extends BaseRepository
         foreach ($orderedIds as $index => $id) {
             $this->model->where('id', $id)->whereNull('business_id')->update(['order' => $index + 1]);
         }
-        logAdminActivity('Personalized Experience', 'Update Order', null, "Updated order of sections");
+        logAdminActivity('Personalized Experience', 'Update Order', null, 'Updated order of sections');
+
         return true;
     }
 
@@ -119,6 +123,7 @@ class SectionRepository extends BaseRepository
             $statusText = $status ? 'Active' : 'Inactive';
             logAdminActivity('Personalized Experience', 'Status Change', $id, "Changed section status to: $statusText");
         }
+
         return $update;
     }
 
@@ -128,6 +133,7 @@ class SectionRepository extends BaseRepository
     public function GetNextOrder()
     {
         $maxOrder = $this->model->whereNull('business_id')->max('order') ?? 0;
+
         return $maxOrder + 1;
     }
 

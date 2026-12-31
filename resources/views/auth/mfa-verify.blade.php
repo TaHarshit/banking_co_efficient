@@ -105,7 +105,10 @@
                                     </div>
 
                                     <div class="text-center mt-3">
-                                        <a href="{{ $logoutRoute }}" class="small text-muted">{{ __('messages.logout') ?? 'Logout' }}</a>
+                                        <form method="POST" action="{{ $logoutRoute }}" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-link btn-sm text-muted p-0">{{ __('messages.logout') ?? 'Logout' }}</button>
+                                        </form>
                                     </div>
                                 </div>
                             </div>

@@ -107,7 +107,7 @@
                                 <div class="col-12 position-relative">
                                     <label for="privacy_policy"
                                         class="form-label">{{ __('messages.privacy_policy') }}</label>
-                                    <textarea name="privacy_policy" id="privacy_policy" rows="5" class="tinymce-editor">{!! $data->privacy_policy !!}</textarea>
+                                    <textarea name="privacy_policy" id="privacy_policy" rows="5" class="tinymce-editor">{{ $data->privacy_policy }}</textarea>
                                     @if ($errors->has('privacy_policy'))
                                         <div class="invalid-feedback">{{ $errors->first('privacy_policy') }}</div>
                                     @endif
@@ -116,7 +116,7 @@
                                 <div class="col-12 position-relative">
                                     <label for="privacy_policy_fr"
                                         class="form-label">{{ __('messages.privacy_policy_fr') }}</label>
-                                    <textarea name="privacy_policy_fr" id="privacy_policy_fr" rows="5" class="tinymce-editor">{!! $data->privacy_policy_fr !!}</textarea>
+                                    <textarea name="privacy_policy_fr" id="privacy_policy_fr" rows="5" class="tinymce-editor">{{ $data->privacy_policy_fr }}</textarea>
                                     @if ($errors->has('privacy_policy_fr'))
                                         <div class="invalid-feedback">{{ $errors->first('privacy_policy_fr') }}</div>
                                     @endif
@@ -125,7 +125,7 @@
                                 <div class="col-12 position-relative">
                                     <label for="terms_and_conditions"
                                         class="form-label">{{ __('messages.terms_and_conditions') }}</label>
-                                    <textarea name="terms_and_conditions" id="terms_and_conditions" rows="5" class="tinymce-editor">{!! $data->terms_and_conditions !!}</textarea>
+                                    <textarea name="terms_and_conditions" id="terms_and_conditions" rows="5" class="tinymce-editor">{{ $data->terms_and_conditions }}</textarea>
                                     @if ($errors->has('terms_and_conditions'))
                                         <div class="invalid-feedback">{{ $errors->first('terms_and_conditions') }}</div>
                                     @endif
@@ -134,7 +134,7 @@
                                 <div class="col-12 position-relative">
                                     <label for="terms_and_conditions_fr"
                                         class="form-label">{{ __('messages.terms_and_conditions_fr') }}</label>
-                                    <textarea name="terms_and_conditions_fr" id="terms_and_conditions_fr" rows="5" class="tinymce-editor">{!! $data->terms_and_conditions_fr !!}</textarea>
+                                    <textarea name="terms_and_conditions_fr" id="terms_and_conditions_fr" rows="5" class="tinymce-editor">{{ $data->terms_and_conditions_fr }}</textarea>
                                     @if ($errors->has('terms_and_conditions_fr'))
                                         <div class="invalid-feedback">{{ $errors->first('terms_and_conditions_fr') }}</div>
                                     @endif

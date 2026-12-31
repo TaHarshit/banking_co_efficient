@@ -26,7 +26,6 @@ class Company extends Model
         'cab_color',
         'background_color',
         'van_ar_code',
-        'approval_btn'
+        'approval_btn',
     ];
-
 }

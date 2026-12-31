@@ -47,7 +47,6 @@ class Business extends Authenticatable
         'payment_notes',
     ];
 
-
     /**
      * The attributes that should be hidden for serialization.
      *
@@ -90,12 +89,10 @@ class Business extends Authenticatable
 
     /**
      * Get structured 3 policy sections with bilingual (EN/FR) support.
-     *
-     * @return array
      */
     public function getFormattedPolicySectionsAttribute(): array
     {
-        if (!empty($this->policy_sections) && is_array($this->policy_sections)) {
+        if (! empty($this->policy_sections) && is_array($this->policy_sections)) {
             $sections = $this->policy_sections;
             while (count($sections) < 3) {
                 $nextId = count($sections) + 1;
@@ -115,11 +112,11 @@ class Business extends Authenticatable
                 foreach ($sec['points'] ?? [] as $p) {
                     if (is_array($p)) {
                         $points[] = [
-                            'en' => (string)($p['en'] ?? ($p['fr'] ?? '')),
-                            'fr' => (string)($p['fr'] ?? ($p['en'] ?? '')),
+                            'en' => (string) ($p['en'] ?? ($p['fr'] ?? '')),
+                            'fr' => (string) ($p['fr'] ?? ($p['en'] ?? '')),
                         ];
                     } else {
-                        $pStr = (string)$p;
+                        $pStr = (string) $p;
                         $points[] = [
                             'en' => $pStr,
                             'fr' => $pStr,
@@ -133,12 +130,14 @@ class Business extends Authenticatable
                     'points' => $points,
                 ];
             }
+
             return $normalized;
         }
 
-        if (!empty($this->business_policies_message)) {
-            $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string)$this->business_policies_message)), fn($l) => $l !== ''));
-            $pts = array_map(fn($line) => ['en' => $line, 'fr' => $line], $lines);
+        if (! empty($this->business_policies_message)) {
+            $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $this->business_policies_message)), fn ($l) => $l !== ''));
+            $pts = array_map(fn ($line) => ['en' => $line, 'fr' => $line], $lines);
+
             return [
                 [
                     'id' => 1,
@@ -173,21 +172,22 @@ class Business extends Authenticatable
      */
     public function setPasswordAttribute($value)
     {
-        if (!empty($value)) {
+        if (! empty($value)) {
             $this->attributes['password'] = Hash::make($value);
         }
     }
 
     /**
-     * Generate password setup token
+     * Generate password setup token (returns plaintext once; stores SHA-256 hash)
      */
     public function generatePasswordSetupToken()
     {
-        $this->password_setup_token = Str::random(64);
+        $plainToken = Str::random(64);
+        $this->password_setup_token = hash('sha256', $plainToken);
         $this->password_setup_token_expires_at = now()->addHours(24);
         $this->save();
 
-        return $this->password_setup_token;
+        return $plainToken;
     }
 
     /**
@@ -325,7 +325,8 @@ class Business extends Authenticatable
      */
     public function getRemainingQuota(): int
     {
-        $quota = (int)($this->user_quota ?? 0);
+        $quota = (int) ($this->user_quota ?? 0);
+
         return max(0, $quota - $this->getUsedQuota());
     }
 
@@ -346,7 +347,7 @@ class Business extends Authenticatable
 
         static::creating(function ($business) {
             if (empty($business->business_code)) {
-                $business->business_code = 'BUS-' . strtoupper(\Illuminate\Support\Str::random(6));
+                $business->business_code = 'BUS-'.strtoupper(\Illuminate\Support\Str::random(6));
             }
         });
     }

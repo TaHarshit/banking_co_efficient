@@ -3,7 +3,6 @@
 namespace Tests\Feature\Api;
 
 use App\Models\CaseStudyQuestion;
-use App\Models\CaseStudyQuestionOption;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
@@ -69,12 +68,12 @@ class CaseStudySectionsTest extends TestCase
                                     'id',
                                     'option_text',
                                     'is_correct',
-                                ]
-                            ]
-                        ]
-                    ]
-                ]
-            ]
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
         ]);
 
         $data = $response->json('data');

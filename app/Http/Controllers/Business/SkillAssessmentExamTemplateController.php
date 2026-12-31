@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Business;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Business\SkillAssessmentExamTemplateCls;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -30,6 +30,7 @@ class SkillAssessmentExamTemplateController extends Controller
     public function ManageExamTemplates(Request $request)
     {
         $examTemplates = $this->SkillAssessmentExamTemplateCls->GetAllExamTemplates($this->getBusinessId());
+
         return view('business.skill-assessments.exams.manage', compact('examTemplates'));
     }
 
@@ -39,6 +40,7 @@ class SkillAssessmentExamTemplateController extends Controller
     public function CreateExamTemplate()
     {
         $nextOrder = $this->SkillAssessmentExamTemplateCls->GetNextOrder($this->getBusinessId());
+
         return view('business.skill-assessments.exams.addedit', compact('nextOrder'));
     }
 
@@ -48,9 +50,10 @@ class SkillAssessmentExamTemplateController extends Controller
     public function UpdateExamTemplate($id)
     {
         $data = $this->SkillAssessmentExamTemplateCls->GetExamTemplate($id, $this->getBusinessId());
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('business.skill-assessment.exams');
         }
+
         return view('business.skill-assessments.exams.addedit', compact('data'));
     }
 
@@ -68,6 +71,7 @@ class SkillAssessmentExamTemplateController extends Controller
         ]);
 
         $id = $request->input('id', 0);
+
         return $this->SkillAssessmentExamTemplateCls->StoreExamTemplate($request, $this->getBusinessId(), $id);
     }
 
@@ -86,6 +90,7 @@ class SkillAssessmentExamTemplateController extends Controller
     {
         $id = $request->input('id');
         $status = $request->input('status');
+
         return $this->SkillAssessmentExamTemplateCls->ChangeStatus($id, $status, $this->getBusinessId());
     }
 }

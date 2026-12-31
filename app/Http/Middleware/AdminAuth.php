@@ -16,14 +16,25 @@ class AdminAuth
     public function handle(Request $request, Closure $next): Response
     {
         // Check if user is authenticated with the default guard (admin)
-        if (!auth()->check()) {
+        if (! auth()->check()) {
             return redirect()->route('login')->with('error', 'Please login to access admin panel');
         }
 
         // Only admins (user_type 1) can access admin panel
-        if (auth()->user()->user_type != 1 && strtolower((string)auth()->user()->user_type) !== 'admin') {
+        $user = auth()->user();
+        if (! $user || ($user->user_type != 1 && strtolower((string) $user->user_type) !== 'admin')) {
             auth()->guard('web')->logout();
+
             return redirect()->route('login')->with('error', 'Access denied. Administrator privileges required.');
+        }
+
+        // Enforce active admin account status on every request
+        if (! in_array($user->status, [1, '1', 'active'], true) || \Illuminate\Support\Facades\Cache::has("revoked_user_{$user->id}")) {
+            auth()->guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login')->with('error', 'Your administrator account is inactive.');
         }
 
         // Prevent business users from accessing admin panel
@@ -33,6 +44,7 @@ class AdminAuth
                 auth()->guard('business')->logout();
             } else {
                 auth()->guard('business')->logout();
+
                 return redirect()->route('business.login')->with('error', 'Please use business login');
             }
         }

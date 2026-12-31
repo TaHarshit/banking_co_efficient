@@ -84,7 +84,7 @@ class SkillAssessmentExamController extends Controller
             'user',
             'section',
             'examTemplate',
-            'answers.question.options'
+            'answers.question.options',
         ])->findOrFail($id);
 
         return view('skill-assessment.exam-results.view', compact('exam'));
@@ -97,10 +97,17 @@ class SkillAssessmentExamController extends Controller
     {
         $request->validate([
             'answer_id' => 'required|exists:skill_assessment_exam_answers,id',
-            'score' => 'required|numeric|min:0',
+            'score' => 'required|numeric|min:0|max:100',
         ]);
 
-        $answer = SkillAssessmentExamAnswer::findOrFail($request->answer_id);
+        $answer = SkillAssessmentExamAnswer::with('question')->findOrFail($request->answer_id);
+        if (optional($answer->question)->question_type !== 'open_text') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only open text questions can be manually scored.',
+            ], 422);
+        }
+
         $answer->score = $request->score;
         $answer->save();
 

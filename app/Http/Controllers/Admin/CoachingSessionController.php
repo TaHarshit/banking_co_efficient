@@ -177,4 +177,3 @@ class CoachingSessionController extends Controller
         }
     }
 }
-

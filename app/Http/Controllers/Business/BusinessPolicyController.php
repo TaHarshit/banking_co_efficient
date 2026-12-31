@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Business;
 use App\Http\Controllers\Controller;
 use App\Models\Business;
 use App\Models\CaseStudyQuestion;
-use App\Models\CaseStudyQuestionOption;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -16,6 +15,7 @@ class BusinessPolicyController extends Controller
     {
         /** @var Business $business */
         $business = Auth::guard('business')->user();
+
         return $business;
     }
 
@@ -62,8 +62,8 @@ class BusinessPolicyController extends Controller
                 if (is_array($rawPoints)) {
                     foreach ($rawPoints as $pt) {
                         if (is_array($pt)) {
-                            $en = trim((string)($pt['en'] ?? ''));
-                            $fr = trim((string)($pt['fr'] ?? ''));
+                            $en = trim((string) ($pt['en'] ?? ''));
+                            $fr = trim((string) ($pt['fr'] ?? ''));
                             if ($en !== '' || $fr !== '') {
                                 $points[] = [
                                     'en' => $en !== '' ? $en : $fr,
@@ -71,7 +71,7 @@ class BusinessPolicyController extends Controller
                                 ];
                             }
                         } else {
-                            $pStr = trim((string)$pt);
+                            $pStr = trim((string) $pt);
                             if ($pStr !== '') {
                                 $points[] = [
                                     'en' => $pStr,
@@ -82,7 +82,7 @@ class BusinessPolicyController extends Controller
                     }
                 }
 
-                if ($titleEn !== '' || $titleFr !== '' || !empty($points)) {
+                if ($titleEn !== '' || $titleFr !== '' || ! empty($points)) {
                     $hasAnyContent = true;
                 }
 
@@ -94,12 +94,12 @@ class BusinessPolicyController extends Controller
                     'points' => $points,
                 ];
 
-                if ($titleEn !== '' || !empty($points)) {
+                if ($titleEn !== '' || ! empty($points)) {
                     if ($titleEn !== '') {
-                        $summaryLines[] = ($i + 1) . '. ' . $titleEn;
+                        $summaryLines[] = ($i + 1).'. '.$titleEn;
                     }
                     foreach ($points as $p) {
-                        $summaryLines[] = '  • ' . $p['en'];
+                        $summaryLines[] = '  • '.$p['en'];
                     }
                     $summaryLines[] = '';
                 }
@@ -118,9 +118,9 @@ class BusinessPolicyController extends Controller
 
             $message = $request->business_policies_message;
             $cleanSections = null;
-            if (!empty($message)) {
-                $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string)$message)), fn($l) => $l !== ''));
-                $cleanPoints = array_map(fn($line) => ['en' => $line, 'fr' => $line], $lines);
+            if (! empty($message)) {
+                $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', (string) $message)), fn ($l) => $l !== ''));
+                $cleanPoints = array_map(fn ($line) => ['en' => $line, 'fr' => $line], $lines);
                 $cleanSections = [
                     ['id' => 1, 'title' => 'Policy Guidelines', 'title_en' => 'Policy Guidelines', 'title_fr' => 'Lignes directrices sur les politiques', 'points' => $cleanPoints],
                     ['id' => 2, 'title' => '', 'title_en' => '', 'title_fr' => '', 'points' => []],
@@ -155,7 +155,7 @@ class BusinessPolicyController extends Controller
             'options' => 'required|array',
             'options.*.en' => 'required|string',
             'options.*.fr' => 'required|string',
-            'options.*.is_correct' => 'sometimes|boolean'
+            'options.*.is_correct' => 'sometimes|boolean',
         ]);
 
         $business = $this->getBusiness();
@@ -210,7 +210,7 @@ class BusinessPolicyController extends Controller
             'options' => 'required|array',
             'options.*.en' => 'required|string',
             'options.*.fr' => 'required|string',
-            'options.*.is_correct' => 'sometimes|boolean'
+            'options.*.is_correct' => 'sometimes|boolean',
         ]);
 
         $question->update([
@@ -263,16 +263,20 @@ class BusinessPolicyController extends Controller
         $file = $request->file('file');
 
         try {
-            $spreadsheet = IOFactory::load($file->getPathname());
+            $reader = IOFactory::createReaderForFile($file->getPathname());
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($file->getPathname());
             $worksheet = $spreadsheet->getActiveSheet();
-            $rows = $worksheet->toArray();
+            $rows = array_slice($worksheet->toArray(), 0, 5001);
 
             // Remove header row
             array_shift($rows);
 
             $importedCount = 0;
             foreach ($rows as $row) {
-                if (empty($row[0])) continue;
+                if (empty($row[0])) {
+                    continue;
+                }
 
                 $question = CaseStudyQuestion::create([
                     'business_id' => $business->id,
@@ -284,7 +288,7 @@ class BusinessPolicyController extends Controller
                 ]);
 
                 // Option 1
-                if (!empty($row[3]) || !empty($row[4])) {
+                if (! empty($row[3]) || ! empty($row[4])) {
                     $question->options()->create([
                         'option_en' => $row[3] ?? '',
                         'option_fr' => $row[4] ?? '',
@@ -293,7 +297,7 @@ class BusinessPolicyController extends Controller
                 }
 
                 // Option 2
-                if (!empty($row[6]) || !empty($row[7])) {
+                if (! empty($row[6]) || ! empty($row[7])) {
                     $question->options()->create([
                         'option_en' => $row[6] ?? '',
                         'option_fr' => $row[7] ?? '',
@@ -302,7 +306,7 @@ class BusinessPolicyController extends Controller
                 }
 
                 // Option 3
-                if (!empty($row[9]) || !empty($row[10])) {
+                if (! empty($row[9]) || ! empty($row[10])) {
                     $question->options()->create([
                         'option_en' => $row[9] ?? '',
                         'option_fr' => $row[10] ?? '',
@@ -311,7 +315,7 @@ class BusinessPolicyController extends Controller
                 }
 
                 // Option 4
-                if (!empty($row[12]) || !empty($row[13])) {
+                if (! empty($row[12]) || ! empty($row[13])) {
                     $question->options()->create([
                         'option_en' => $row[12] ?? '',
                         'option_fr' => $row[13] ?? '',
@@ -322,14 +326,13 @@ class BusinessPolicyController extends Controller
                 $importedCount++;
             }
 
-            logBusinessActivity('Business Policies', 'Import', null, "Imported {$importedCount} policy questions from file: " . $file->getClientOriginalName(), ['count' => $importedCount], $business->id);
+            logBusinessActivity('Business Policies', 'Import', null, "Imported {$importedCount} policy questions from file: ".$file->getClientOriginalName(), ['count' => $importedCount], $business->id);
 
             return redirect()->route('business.policies.index')
-                ->with('success', __('messages.import') . ' successful!');
+                ->with('success', __('messages.import').' successful!');
         } catch (\Exception $e) {
             return redirect()->route('business.policies.index')
-                ->with('error', 'Error during import: ' . $e->getMessage());
+                ->with('error', 'Error during import: '.$e->getMessage());
         }
     }
 }
-

@@ -425,13 +425,16 @@
                                                                     title="{{ __('messages.edit') }}">
                                                                     <i class="bi bi-pencil-fill"></i>
                                                                 </a>
-                                                                <a href="{{ route('admin.case_study_questions.destroy', $question->id) }}"
-                                                                    style="font-size: 20px; color:#EE6C4D !important;"
-                                                                    onclick="return confirm('{{ __('messages.confirm_delete_policy_question') }}')"
-                                                                    class="text-danger"
-                                                                    title="{{ __('messages.delete') }}">
-                                                                    <i class="bi bi-trash-fill"></i>
-                                                                </a>
+                                                                <form method="POST" action="{{ route('admin.case_study_questions.destroy', $question->id) }}" class="d-inline"
+                                                                    onsubmit="return confirm('{{ __('messages.confirm_delete_policy_question') }}')">
+                                                                    @csrf
+                                                                    <button type="submit"
+                                                                        class="btn btn-link p-0 border-0 text-danger"
+                                                                        style="font-size: 20px; color:#EE6C4D !important;"
+                                                                        title="{{ __('messages.delete') }}">
+                                                                        <i class="bi bi-trash-fill"></i>
+                                                                    </button>
+                                                                </form>
                                                             </td>
                                                         </tr>
                                                     @endforeach
@@ -593,8 +596,6 @@
                             <span class="input-group-text bg-light text-muted px-2 py-0 small fw-bold">🇬🇧</span>
                             <input type="text" name="sections[${secIndex}][points][${nextIdx}][en]" 
                                    class="form-control" 
-                                   placeholder="${placeholderEn}"
-                                   value="${enText.replace(/"/g, '&quot;')}"
                                    oninput="updatePointsCount(${secIndex})">
                         </div>
                     </div>
@@ -603,13 +604,20 @@
                             <span class="input-group-text bg-light text-muted px-2 py-0 small fw-bold">🇫🇷</span>
                             <input type="text" name="sections[${secIndex}][points][${nextIdx}][fr]" 
                                    class="form-control" 
-                                   placeholder="${placeholderFr}"
-                                   value="${frText.replace(/"/g, '&quot;')}"
                                    oninput="updatePointsCount(${secIndex})">
                         </div>
                     </div>
                 </div>
             `;
+                const pointInputs = div.querySelectorAll('input');
+                if (pointInputs[0]) {
+                    pointInputs[0].placeholder = placeholderEn;
+                    pointInputs[0].value = enText;
+                }
+                if (pointInputs[1]) {
+                    pointInputs[1].placeholder = placeholderFr;
+                    pointInputs[1].value = frText;
+                }
                 container.appendChild(div);
                 const input = div.querySelector('input');
                 if (!enText && input) input.focus();

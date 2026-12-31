@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Admin\SkillAssessmentSectionCls;
+use App\Http\Controllers\Controller;
 use App\Models\SkillAssessmentExamTemplate;
 use Illuminate\Http\Request;
 
@@ -42,6 +42,7 @@ class SkillAssessmentSectionController extends Controller
         $examTemplateId = $request->query('exam_template_id');
         $examTemplate = $examTemplateId ? SkillAssessmentExamTemplate::find($examTemplateId) : null;
         $nextOrder = $this->SkillAssessmentSectionCls->GetNextOrder();
+
         return view('skill-assessment.sections.addedit', compact('nextOrder', 'examTemplate', 'examTemplateId'));
     }
 
@@ -51,11 +52,12 @@ class SkillAssessmentSectionController extends Controller
     public function UpdateSkillAssessmentSection($id)
     {
         $data = $this->SkillAssessmentSectionCls->GetSection($id);
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('manageskillassessmentsections');
         }
         $examTemplateId = $data->skill_assessment_exam_template_id;
         $examTemplate = $examTemplateId ? SkillAssessmentExamTemplate::find($examTemplateId) : null;
+
         return view('skill-assessment.sections.addedit', compact('data', 'examTemplate', 'examTemplateId'));
     }
 
@@ -71,6 +73,7 @@ class SkillAssessmentSectionController extends Controller
         ]);
 
         $id = $request->input('id', 0);
+
         return $this->SkillAssessmentSectionCls->StoreSection($request, $id);
     }
 
@@ -89,6 +92,7 @@ class SkillAssessmentSectionController extends Controller
     {
         $orderedIds = $request->input('order', []);
         $result = $this->SkillAssessmentSectionCls->UpdateOrder($orderedIds);
+
         return response()->json(['success' => $result]);
     }
 
@@ -99,6 +103,7 @@ class SkillAssessmentSectionController extends Controller
     {
         $id = $request->input('id');
         $status = $request->input('status');
+
         return $this->SkillAssessmentSectionCls->ChangeStatus($id, $status);
     }
 

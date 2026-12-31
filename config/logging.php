@@ -129,4 +129,10 @@ return [
 
     ],
 
+    'activity_log_retention_days' => (int) env('ACTIVITY_LOG_RETENTION_DAYS', 30),
+    'api_log_retention_days' => (int) env('API_LOG_RETENTION_DAYS', 30),
+    'book_access_log_retention_days' => (int) env('BOOK_ACCESS_LOG_RETENTION_DAYS', 90),
+    'contact_us_retention_days' => (int) env('CONTACT_US_RETENTION_DAYS', 180),
+    'session_retention_days' => (int) env('SESSION_RETENTION_DAYS', 7),
+
 ];

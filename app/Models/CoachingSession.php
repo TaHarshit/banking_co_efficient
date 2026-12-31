@@ -82,4 +82,3 @@ class CoachingSession extends Model
             ->orderBy('created_at');
     }
 }
-

@@ -38,7 +38,7 @@
         }
 
         function showConfirmToast(url) {
-            $('#confirm_url').attr('href', url);
+            $('#confirm_action_form').attr('action', url);
             $('#confirmModal').modal('show');
         }
 
@@ -434,7 +434,10 @@
                 </div>
                 <div class="modal-footer justify-content-center">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ __('messages.cancel') ?? 'Cancel' }}</button>
-                    <a id="confirm_url" href="#" class="btn btn-danger btn-sm">{{ __('messages.delete') }}</a>
+                    <form method="POST" action="" id="confirm_action_form" class="d-inline">
+                        @csrf
+                        <button type="submit" class="btn btn-danger btn-sm">{{ __('messages.delete') }}</button>
+                    </form>
                 </div>
             </div>
         </div>

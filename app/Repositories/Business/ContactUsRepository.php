@@ -13,6 +13,7 @@ class ContactUsRepository
     public function GetContacts()
     {
         $businessId = Auth::guard('business')->id();
+
         return ContactUs::where('business_id', $businessId)
             ->where('sender_type', 'bank_admin')
             ->orderBy('created_at', 'desc')
@@ -25,6 +26,7 @@ class ContactUsRepository
     public function GetContact($id)
     {
         $businessId = Auth::guard('business')->id();
+
         return ContactUs::where('business_id', $businessId)
             ->where('sender_type', 'bank_admin')
             ->where('id', $id)
@@ -56,6 +58,7 @@ class ContactUsRepository
         if ($contact) {
             return $contact->delete();
         }
+
         return false;
     }
 
@@ -67,7 +70,7 @@ class ContactUsRepository
         $contact = $this->GetContact($id);
         if ($contact) {
             $contact->reply = $reply;
-            $contact->replied_by = $repliedBy; // This might be a User ID or Business ID? 
+            $contact->replied_by = $repliedBy; // This might be a User ID or Business ID?
             // Admin `replied_by` links to `users`. Business portal users are `Business`.
             // If `replied_by` is FK to `users`, we might have an issue if we store Business ID there.
             // But `Business` model is not `User` model.
@@ -80,15 +83,17 @@ class ContactUsRepository
             // But `Auth::guard('business')->user()` is a Business.
             // Re-reading `ContactUs` migration: `replied_by` references `users`.
             // Workaround: We can't store Business ID in `replied_by` easily without schema change.
-            // I will skip `replied_by` or set it to null for Business replies for now, 
+            // I will skip `replied_by` or set it to null for Business replies for now,
             // OR I should have added `RepliedByBusiness`?
             // Let's just update timestamp and reply text.
 
             $contact->replied_at = now();
             $contact->status = 'replied';
             $contact->save();
+
             return true;
         }
+
         return false;
     }
 }

@@ -378,11 +378,8 @@ class ClientCaseCls
             } else {
                 $locale = 'en';
             }
-            // Dispatch job to queue with profiling flag
+            // Dispatch job to queue with profiling flag (processed by dedicated queue worker)
             AnalyzeCaseJob::dispatch($aiJob->id, $clientCase->id, $user->id, $locale, $isFullProfile);
-
-            // Auto-trigger background queue worker (no separate worker process needed)
-            $this->spawnQueueWorker();
 
             $summary = $quotaService->getSummary($user);
             $response = General::setResponse('SUCCESS', 'Analysis queued. You will be notified when complete.');
@@ -486,11 +483,8 @@ class ClientCaseCls
             } else {
                 $locale = 'en';
             }
-            // Dispatch job to queue
+            // Dispatch job to queue (processed by dedicated queue worker)
             GeneratePlanJob::dispatch($aiJob->id, $clientCase->id, $user->id, $caseData, $analysisData, $locale, $userQuestion);
-
-            // Auto-trigger background queue worker (no separate worker process needed)
-            $this->spawnQueueWorker();
 
             $summary = $quotaService->getSummary($user);
             $response = General::setResponse('SUCCESS', 'Plan generation queued. You will be notified when complete.');
@@ -556,24 +550,7 @@ class ClientCaseCls
      */
     private function spawnQueueWorker(): void
     {
-        try {
-            $artisan = base_path('artisan');
-            $phpBin = PHP_BINARY;
-
-            if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
-                // Windows: start /B runs process detached in background
-                pclose(popen("start /B \"{$phpBin}\" \"{$artisan}\" queue:work --once --timeout=960 --tries=1 2>NUL", 'r'));
-            } else {
-                // Linux/macOS
-                exec("\"{$phpBin}\" \"{$artisan}\" queue:work --once --timeout=960 --tries=1 > /dev/null 2>&1 &");
-            }
-
-            Log::info('[ClientCaseCls] Queue worker spawned successfully.');
-        } catch (Exception $e) {
-            Log::warning('[ClientCaseCls] Could not spawn queue worker (jobs will run on next manual queue:work)', [
-                'error' => $e->getMessage(),
-            ]);
-        }
+        // Background jobs are processed asynchronously by the dedicated queue worker service.
     }
 
     /**
@@ -966,9 +943,6 @@ class ClientCaseCls
                     $limit
                 );
 
-                // Auto-trigger background queue worker
-                $this->spawnQueueWorker();
-
                 $response = General::setResponse('SUCCESS', 'Client cases summary queued. You will be notified when complete.');
                 $response['job_id'] = $aiJob->id;
                 $response['job_type'] = 'summarize_cases';
@@ -1042,10 +1016,15 @@ class ClientCaseCls
                 'endpoint' => $endpoint,
             ]);
 
-            $httpResponse = Http::timeout(240)->withHeaders([
+            $headers = [
                 'Accept-Language' => $locale,
                 'Content-Type' => 'application/json',
-            ])->post($endpoint, $payload);
+            ];
+            if ($secret = config('services.pdf_service.secret')) {
+                $headers['X-Service-Token'] = $secret;
+            }
+
+            $httpResponse = Http::timeout(240)->withHeaders($headers)->post($endpoint, $payload);
 
             if (! $httpResponse->successful()) {
                 Log::error('[ClientCaseCls] AI summary endpoint failed', [

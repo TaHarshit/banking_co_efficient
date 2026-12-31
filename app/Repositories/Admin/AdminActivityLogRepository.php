@@ -18,7 +18,7 @@ class AdminActivityLogRepository extends BaseRepository
     public function logActivity($module, $action, $moduleId = null, $description = null, $data = null)
     {
         $adminId = auth()->check() ? auth()->id() : null;
-        
+
         return $this->model->create([
             'admin_id' => $adminId,
             'module' => $module,

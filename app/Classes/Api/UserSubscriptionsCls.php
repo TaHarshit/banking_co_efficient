@@ -23,9 +23,13 @@ use Illuminate\Support\Facades\Log;
 class UserSubscriptionsCls
 {
     protected $UserSubscriptionsRep;
+
     protected $PlansRep;
+
     protected $UserRep;
+
     protected $quotaService;
+
     protected $appleAppStoreService;
 
     public function __construct(
@@ -61,7 +65,7 @@ class UserSubscriptionsCls
                 return General::setResponse('VALIDATION_ERROR', 'User not found.');
             }
 
-            $Stripe = new \Stripe\StripeClient(env('STRIPE_SECRET_KEY'));
+            $Stripe = new \Stripe\StripeClient((string) config('services.stripe.secret'));
 
             if (empty($UserObj->stripe_customer_id)) {
                 $customer = $Stripe->customers->create([
@@ -113,7 +117,7 @@ class UserSubscriptionsCls
                 'ephemeral_key' => $ephemeralKey->secret,
                 'customer_id' => $CustomerID,
                 'subscription_id' => $SubscriptionRes->id,
-                'public_key' => env('STRIPE_PUBLIC_KEY'),
+                'public_key' => config('services.stripe.key'),
             ];
 
             $data = General::setResponse('SUCCESS', 'Payment initialized successfully.');
@@ -170,7 +174,7 @@ class UserSubscriptionsCls
             // 3. APPLE iOS IN-APP PURCHASE FLOW (fail-closed + idempotent)
             return $this->handleApplePurchase($user, $postData);
         } catch (Exception $e) {
-            Log::error('[CompletePayment] Exception: ' . $e->getMessage(), ['user_id' => Auth::id()]);
+            Log::error('[CompletePayment] Exception: '.$e->getMessage(), ['user_id' => Auth::id()]);
 
             return General::setResponse('OTHER_ERROR', $e->getMessage());
         }
@@ -227,7 +231,7 @@ class UserSubscriptionsCls
             'notes' => $plan->isLaunch() ? 'Launch Offer (3 weeks free)' : 'Free Trial (1 month)',
         ]);
 
-        $data = General::setResponse('SUCCESS', $plan->name . ' activated successfully.');
+        $data = General::setResponse('SUCCESS', $plan->name.' activated successfully.');
         $data['data'] = $this->buildUserCurrentPlanData($user);
 
         return $data;
@@ -287,7 +291,7 @@ class UserSubscriptionsCls
             $packageName = config('services.google_play.package_name');
             $productBaseUrl = config('services.google_play.product_url');
             if (! empty($productBaseUrl)) {
-                $url = rtrim($productBaseUrl, '/') . '/' . $requestedProductId . '/tokens/' . $purchaseToken;
+                $url = rtrim($productBaseUrl, '/').'/'.$requestedProductId.'/tokens/'.$purchaseToken;
             } elseif (! empty($packageName)) {
                 $url = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/{$packageName}/purchases/products/{$requestedProductId}/tokens/{$purchaseToken}";
             } else {
@@ -297,7 +301,7 @@ class UserSubscriptionsCls
             }
 
             $purchaseResponse = Http::withHeaders([
-                'Authorization' => 'Bearer ' . $googleAuth->access_token,
+                'Authorization' => 'Bearer '.$googleAuth->access_token,
                 'Content-Type' => 'application/json',
             ])->get($url);
 
@@ -315,7 +319,7 @@ class UserSubscriptionsCls
             }
 
             $productId = $requestedProductId;
-            $transactionId = $res->orderId ?? ('android_' . hash('sha256', $purchaseToken));
+            $transactionId = $res->orderId ?? ('android_'.hash('sha256', $purchaseToken));
             $status = 1;
         } else {
             $subUrl = config('services.google_play.sub_url');
@@ -330,9 +334,9 @@ class UserSubscriptionsCls
             }
 
             $purchaseResponse = Http::withHeaders([
-                'Authorization' => 'Bearer ' . $googleAuth->access_token,
+                'Authorization' => 'Bearer '.$googleAuth->access_token,
                 'Content-Type' => 'application/json',
-            ])->get($subUrl . $purchaseToken);
+            ])->get($subUrl.$purchaseToken);
 
             if (! $purchaseResponse->successful()) {
                 Log::warning('[Google In-App] Subscription API verification failed', ['status' => $purchaseResponse->status()]);
@@ -350,7 +354,7 @@ class UserSubscriptionsCls
             $productId = $lineItem->productId ?? null;
             $startDate = ! empty($res->startTime) ? Carbon::parse($res->startTime) : now();
             $endDate = ! empty($lineItem->expiryTime) ? Carbon::parse($lineItem->expiryTime) : null;
-            $transactionId = $res->latestOrderId ?? ('android_' . hash('sha256', $purchaseToken));
+            $transactionId = $res->latestOrderId ?? ('android_'.hash('sha256', $purchaseToken));
 
             if (($res->subscriptionState ?? '') !== 'SUBSCRIPTION_STATE_ACTIVE' || ! $endDate || now()->gt($endDate)) {
                 return General::setResponse('VALIDATION_ERROR', 'Google Play subscription is not active.');
@@ -362,7 +366,7 @@ class UserSubscriptionsCls
         // Strict plan match from store-verified product ID only
         $planObj = $productId ? Plans::where('android_product_id', $productId)->first() : null;
         if (! $planObj) {
-            return General::setResponse('VALIDATION_ERROR', 'Plan not found for verified Android product ID: ' . ($productId ?? 'unknown'));
+            return General::setResponse('VALIDATION_ERROR', 'Plan not found for verified Android product ID: '.($productId ?? 'unknown'));
         }
 
         // Transaction ID idempotency & cross-account check
@@ -484,6 +488,14 @@ class UserSubscriptionsCls
             return General::setResponse('VALIDATION_ERROR', 'No valid transaction found in Apple response.');
         }
 
+        // Reject sandbox transactions in production unless explicitly permitted
+        if (app()->isProduction()
+            && ! config('services.apple_iap.allow_sandbox_in_production', false)
+            && strtolower((string) $environment) === 'sandbox'
+        ) {
+            return General::setResponse('VALIDATION_ERROR', 'Sandbox transactions are not allowed in production.');
+        }
+
         // Reject refunded / revoked transactions
         if (! empty($matchedTx['revocation_date'])) {
             return General::setResponse('VALIDATION_ERROR', 'This Apple transaction has been refunded or revoked.');
@@ -498,7 +510,7 @@ class UserSubscriptionsCls
         // Strict plan match from Apple-verified product_id only (no fallback to client plan_id)
         $planObj = Plans::where('ios_product_id', $productId)->first();
         if (! $planObj) {
-            return General::setResponse('VALIDATION_ERROR', 'Plan not found for verified iOS product ID: ' . $productId);
+            return General::setResponse('VALIDATION_ERROR', 'Plan not found for verified iOS product ID: '.$productId);
         }
 
         // Idempotency & cross-account ownership check
@@ -586,7 +598,7 @@ class UserSubscriptionsCls
 
         $this->UserSubscriptionsRep->applyRechargeToSubscription($user, $activeSub, $rechargePlan, $auditData);
 
-        $data = General::setResponse('SUCCESS', 'Recharge added successfully (+' . (int) $rechargePlan->analyses_quota . ' analyses, +' . (int) $rechargePlan->questions_quota . ' AI questions).');
+        $data = General::setResponse('SUCCESS', 'Recharge added successfully (+'.(int) $rechargePlan->analyses_quota.' analyses, +'.(int) $rechargePlan->questions_quota.' AI questions).');
         $data['data'] = $this->buildUserCurrentPlanData($user);
 
         return $data;
@@ -622,8 +634,9 @@ class UserSubscriptionsCls
 
         $decoded = json_decode($response->body());
 
-        // Auto-retry against sandbox if Apple returns status 21007
-        if (isset($decoded->status) && (int) $decoded->status === 21007) {
+        // Auto-retry against sandbox only outside production unless explicitly permitted
+        $allowSandboxRetry = ! app()->isProduction() || (bool) config('services.apple_iap.allow_sandbox_in_production', false);
+        if (isset($decoded->status) && (int) $decoded->status === 21007 && $allowSandboxRetry) {
             $environment = 'sandbox';
             $response = Http::timeout($timeout)->withHeaders(['Content-Type' => 'application/json'])
                 ->post($sandboxUrl, [
@@ -943,7 +956,7 @@ class UserSubscriptionsCls
                         return;
                     }
                 } catch (\Exception $e) {
-                    Log::warning('[Apple StoreKit 2] Subscription status refresh failed: ' . $e->getMessage());
+                    Log::warning('[Apple StoreKit 2] Subscription status refresh failed: '.$e->getMessage());
                 }
             }
 
@@ -965,7 +978,7 @@ class UserSubscriptionsCls
                         }
                     }
                 } catch (\Exception $e) {
-                    Log::warning('[Apple In-App] Receipt refresh failed: ' . $e->getMessage());
+                    Log::warning('[Apple In-App] Receipt refresh failed: '.$e->getMessage());
                 }
             }
         } elseif (($from === '1' || $from === 'android') && ! empty($userSubPlan->purchase_token)) {
@@ -978,9 +991,9 @@ class UserSubscriptionsCls
                         $googleAuth = InAppAuthToken::where('identifier', 'google')->first();
                     }
                     $purchaseResponse = Http::timeout(3)->withHeaders([
-                        'Authorization' => 'Bearer ' . $googleAuth->access_token,
+                        'Authorization' => 'Bearer '.$googleAuth->access_token,
                         'Content-Type' => 'application/json',
-                    ])->get($subUrl . $userSubPlan->purchase_token);
+                    ])->get($subUrl.$userSubPlan->purchase_token);
 
                     if ($purchaseResponse->successful()) {
                         $inAppRes = json_decode($purchaseResponse->body());
@@ -999,7 +1012,7 @@ class UserSubscriptionsCls
                     }
                 }
             } catch (\Exception $e) {
-                Log::warning('[Google In-App] Token refresh failed: ' . $e->getMessage());
+                Log::warning('[Google In-App] Token refresh failed: '.$e->getMessage());
             }
         }
     }

@@ -46,6 +46,7 @@ class QuestionOption extends Model
     public function getOptionTextAttribute()
     {
         $locale = app()->getLocale();
+
         return $locale === 'fr' ? $this->option_text_fr : $this->option_text_en;
     }
 
@@ -55,6 +56,7 @@ class QuestionOption extends Model
     public function getOptionSubtitleAttribute()
     {
         $locale = app()->getLocale();
+
         return $locale === 'fr' ? $this->option_subtitle_fr : $this->option_subtitle_en;
     }
 }

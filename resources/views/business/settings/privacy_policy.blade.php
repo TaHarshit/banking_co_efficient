@@ -91,7 +91,7 @@
                             <p class="text-muted small mb-3">
                                 Provide your institution's English legal terms and data handling procedures. Leaving this empty causes the mobile app to show the standard platform policy.
                             </p>
-                            <textarea name="privacy_policy" id="privacy_policy" rows="12" class="form-control tinymce-editor">{!! old('privacy_policy', $business->privacy_policy) !!}</textarea>
+                            <textarea name="privacy_policy" id="privacy_policy" rows="12" class="form-control tinymce-editor">{{ old('privacy_policy', $business->privacy_policy) }}</textarea>
                             @if ($errors->has('privacy_policy'))
                                 <div class="text-danger small mt-1">{{ $errors->first('privacy_policy') }}</div>
                             @endif
@@ -118,7 +118,7 @@
                             <p class="text-muted small mb-3">
                                 Fournissez la politique de confidentialité en français pour votre institution. Si ce champ est laissé vide, l'application affichera la politique standard de la plateforme.
                             </p>
-                            <textarea name="privacy_policy_fr" id="privacy_policy_fr" rows="12" class="form-control tinymce-editor">{!! old('privacy_policy_fr', $business->privacy_policy_fr) !!}</textarea>
+                            <textarea name="privacy_policy_fr" id="privacy_policy_fr" rows="12" class="form-control tinymce-editor">{{ old('privacy_policy_fr', $business->privacy_policy_fr) }}</textarea>
                             @if ($errors->has('privacy_policy_fr'))
                                 <div class="text-danger small mt-1">{{ $errors->first('privacy_policy_fr') }}</div>
                             @endif

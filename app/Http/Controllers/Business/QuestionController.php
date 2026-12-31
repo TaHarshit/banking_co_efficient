@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers\Business;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Business\QuestionCls;
 use App\Classes\Business\SectionCls;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class QuestionController extends Controller
 {
     protected $QuestionCls;
+
     protected $SectionCls;
 
     public function __construct(QuestionCls $QuestionCls, SectionCls $SectionCls)
@@ -33,11 +34,12 @@ class QuestionController extends Controller
     public function Index($sectionId)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.sections');
         }
 
         $questions = $this->QuestionCls->GetQuestionsBySection($sectionId, $this->getBusinessId());
+
         return view('business.questions.manage', compact('section', 'questions'));
     }
 
@@ -47,12 +49,13 @@ class QuestionController extends Controller
     public function Create($sectionId)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.sections');
         }
 
         $nextOrder = $this->QuestionCls->GetNextOrder($sectionId, $this->getBusinessId());
         $typeOptions = $this->QuestionCls->GetTypeOptions();
+
         return view('business.questions.addedit', compact('section', 'nextOrder', 'typeOptions'));
     }
 
@@ -62,16 +65,17 @@ class QuestionController extends Controller
     public function Edit($sectionId, $id)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.sections');
         }
 
         $data = $this->QuestionCls->GetQuestion($id, $this->getBusinessId());
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('business.questions', $sectionId);
         }
 
         $typeOptions = $this->QuestionCls->GetTypeOptions();
+
         return view('business.questions.addedit', compact('section', 'data', 'typeOptions'));
     }
 
@@ -81,7 +85,7 @@ class QuestionController extends Controller
     public function Store(Request $request, $sectionId)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             abort(404);
         }
 
@@ -92,6 +96,7 @@ class QuestionController extends Controller
         ]);
 
         $id = $request->input('id', 0);
+
         return $this->QuestionCls->StoreQuestion($request, $sectionId, $this->getBusinessId(), $id);
     }
 
@@ -110,6 +115,7 @@ class QuestionController extends Controller
     {
         $orderedIds = $request->input('order', []);
         $result = $this->QuestionCls->UpdateOrder($orderedIds, $this->getBusinessId());
+
         return response()->json(['success' => $result]);
     }
 
@@ -120,6 +126,7 @@ class QuestionController extends Controller
     {
         $id = $request->input('id');
         $status = $request->input('status');
+
         return $this->QuestionCls->ChangeStatus($id, $status, $this->getBusinessId());
     }
 
@@ -129,7 +136,7 @@ class QuestionController extends Controller
     public function Export($sectionId)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.sections');
         }
 
@@ -146,7 +153,7 @@ class QuestionController extends Controller
         ]);
 
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.sections');
         }
 
@@ -167,7 +174,7 @@ class QuestionController extends Controller
     public function DeleteAll($sectionId)
     {
         $section = $this->SectionCls->GetSection($sectionId, $this->getBusinessId());
-        if (!$section) {
+        if (! $section) {
             return redirect()->route('business.sections');
         }
 

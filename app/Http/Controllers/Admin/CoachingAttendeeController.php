@@ -65,7 +65,7 @@ class CoachingAttendeeController extends Controller
             ->orderBy('starts_at')
             ->get();
 
-        $filename = 'coaching-attendees-' . now()->format('Y-m-d-His') . '.csv';
+        $filename = 'coaching-attendees-'.now()->format('Y-m-d-His').'.csv';
 
         return response()->streamDownload(function () use ($bookings): void {
             $handle = fopen('php://output', 'w');
@@ -93,8 +93,8 @@ class CoachingAttendeeController extends Controller
                         ? '24h sent'
                         : ($booking->reminder_3d_sent_at ? '3d sent' : 'Scheduled'));
 
-                fputcsv($handle, [
-                    trim(($booking->user?->name ?? '') . ' ' . ($booking->user?->surname ?? '')),
+                fputcsv($handle, array_map('sanitizeSpreadsheetCell', [
+                    trim(($booking->user?->name ?? '').' '.($booking->user?->surname ?? '')),
                     $booking->user?->email ?? '',
                     $title,
                     $booking->coach?->name ?? '',
@@ -104,7 +104,7 @@ class CoachingAttendeeController extends Controller
                     number_format((float) $booking->amount_chf, 2, '.', ''),
                     $booking->created_at?->format('Y-m-d H:i'),
                     $reminder,
-                ]);
+                ]));
             }
 
             fclose($handle);
@@ -113,4 +113,3 @@ class CoachingAttendeeController extends Controller
         ]);
     }
 }
-

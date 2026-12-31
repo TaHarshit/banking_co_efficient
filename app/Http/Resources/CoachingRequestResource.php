@@ -70,7 +70,7 @@ class CoachingRequestResource extends JsonResource
             ],
             [
                 'step' => 'paid',
-                'label' => $this->is_paid && (float) $this->price_chf > 0 ? 'Paid on web · CHF ' . number_format((float) $this->price_chf, 0) : 'Free session',
+                'label' => $this->is_paid && (float) $this->price_chf > 0 ? 'Paid on web · CHF '.number_format((float) $this->price_chf, 0) : 'Free session',
                 'completed' => $isConfirmed,
                 'date' => null,
             ],
@@ -83,4 +83,3 @@ class CoachingRequestResource extends JsonResource
         ];
     }
 }
-

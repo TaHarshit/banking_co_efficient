@@ -15,13 +15,12 @@ class ContactUsRepository
 
         if ($filter === 'central') {
             $query->whereNull('business_id');
-        } elseif (!empty($filter) && $filter !== 'all') {
+        } elseif (! empty($filter) && $filter !== 'all') {
             $query->where('business_id', (int) $filter);
         }
 
         return $query->get();
     }
-
 
     /**
      * Get a single contact request by ID.
@@ -30,7 +29,6 @@ class ContactUsRepository
     {
         return ContactUs::with(['repliedByUser', 'business'])->find($id);
     }
-
 
     /**
      * Store a reply for a contact request.
@@ -44,8 +42,10 @@ class ContactUsRepository
             $contact->replied_by = $repliedBy;
             $contact->status = 'replied';
             $contact->save();
+
             return $contact;
         }
+
         return null;
     }
 

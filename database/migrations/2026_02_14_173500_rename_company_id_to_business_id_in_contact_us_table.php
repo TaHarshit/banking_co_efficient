@@ -15,7 +15,7 @@ return new class extends Migration
             if (Schema::hasColumn('contact_us', 'company_id')) {
                 $table->renameColumn('company_id', 'business_id');
             } else {
-                if (!Schema::hasColumn('contact_us', 'business_id')) {
+                if (! Schema::hasColumn('contact_us', 'business_id')) {
                     $table->unsignedBigInteger('business_id')->nullable()->after('email');
                     $table->index('business_id');
                 }

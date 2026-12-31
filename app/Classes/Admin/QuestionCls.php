@@ -2,23 +2,23 @@
 
 namespace App\Classes\Admin;
 
-use Illuminate\Support\Facades\Session;
-use App\Repositories\Admin\QuestionRepository;
-use App\Repositories\Admin\QuestionOptionRepository;
-use App\Repositories\Admin\SectionRepository;
 use App\Models\Question;
+use App\Repositories\Admin\QuestionOptionRepository;
+use App\Repositories\Admin\QuestionRepository;
+use App\Repositories\Admin\SectionRepository;
 use Exception;
+use Illuminate\Support\Facades\Session;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use PhpOffice\PhpSpreadsheet\Writer\Csv;
-use PhpOffice\PhpSpreadsheet\IOFactory;
-
 
 class QuestionCls
 {
     protected $QuestionRep;
+
     protected $OptionRep;
+
     protected $SectionRep;
 
     public function __construct(
@@ -132,8 +132,9 @@ class QuestionCls
 
             return redirect()->route('managequestions', ['section_id' => $request->section_id]);
         } catch (Exception $e) {
-            Session::flash('message', __('messages.something_went_wrong') . ': ' . $e->getMessage());
+            Session::flash('message', __('messages.something_went_wrong').': '.$e->getMessage());
             Session::flash('icon', 'danger');
+
             return redirect()->back()->withInput();
         }
     }
@@ -173,7 +174,7 @@ class QuestionCls
                 break;
         }
 
-        return !empty($settings) ? $settings : null;
+        return ! empty($settings) ? $settings : null;
     }
 
     /**
@@ -185,7 +186,7 @@ class QuestionCls
 
         if ($request->has('options')) {
             foreach ($request->options as $index => $optionData) {
-                if (!empty($optionData['option_text_en']) && !empty($optionData['option_text_fr'])) {
+                if (! empty($optionData['option_text_en']) && ! empty($optionData['option_text_fr'])) {
                     $options[] = [
                         'option_text_en' => $optionData['option_text_en'],
                         'option_text_fr' => $optionData['option_text_fr'],
@@ -198,7 +199,7 @@ class QuestionCls
             }
         }
 
-        if (!empty($options)) {
+        if (! empty($options)) {
             $this->OptionRep->StoreOptionsForQuestion($questionId, $options);
         }
     }
@@ -221,6 +222,7 @@ class QuestionCls
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->back();
         }
     }
@@ -232,6 +234,7 @@ class QuestionCls
     {
         try {
             $this->QuestionRep->ChangeStatus($id, $status);
+
             return 1;
         } catch (Exception $e) {
             return 0;
@@ -254,7 +257,7 @@ class QuestionCls
         $questions = $this->QuestionRep->GetQuestionsBySection($sectionId);
         $section = $this->SectionRep->GetSection($sectionId);
 
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
 
         // Set Header
@@ -279,7 +282,7 @@ class QuestionCls
 
         $col = 1;
         foreach ($headers as $label => $key) {
-            $sheet->setCellValue(Coordinate::stringFromColumnIndex($col) . '1', $label);
+            $sheet->setCellValue(Coordinate::stringFromColumnIndex($col).'1', $label);
             $col++;
         }
 
@@ -294,7 +297,7 @@ class QuestionCls
                 foreach ($question->options as $opt) {
                     $textEn = str_replace(['|', ':'], ['/', '-'], $opt->option_text_en);
                     $textFr = str_replace(['|', ':'], ['/', '-'], $opt->option_text_fr);
-                    $optionsList[] = $textEn . ':' . $textFr;
+                    $optionsList[] = $textEn.':'.$textFr;
                 }
                 $optionsString = implode('|', $optionsList);
             }
@@ -322,17 +325,17 @@ class QuestionCls
             ];
 
             foreach ($headers as $label => $key) {
-                $sheet->setCellValue(Coordinate::stringFromColumnIndex($col) . $row, $data[$key]);
+                $sheet->setCellValue(Coordinate::stringFromColumnIndex($col).$row, sanitizeSpreadsheetCell($data[$key]));
                 $col++;
             }
             $row++;
         }
 
-        $fileName = 'questions_' . preg_replace('/[^A-Za-z0-9\-]/', '', $section->title_en) . '_' . date('Y-m-d') . '.xlsx';
+        $fileName = 'questions_'.preg_replace('/[^A-Za-z0-9\-]/', '', $section->title_en).'_'.date('Y-m-d').'.xlsx';
         $writer = new Xlsx($spreadsheet);
 
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . urlencode($fileName) . '"');
+        header('Content-Disposition: attachment; filename="'.urlencode($fileName).'"');
         $writer->save('php://output');
         exit;
     }
@@ -346,7 +349,9 @@ class QuestionCls
             $file = $request->file('file');
             $sectionId = $request->section_id;
 
-            $spreadsheet = IOFactory::load($file->getPathname());
+            $reader = IOFactory::createReaderForFile($file->getPathname());
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($file->getPathname());
             $sheet = $spreadsheet->getActiveSheet();
             $rows = $sheet->toArray();
 
@@ -355,19 +360,35 @@ class QuestionCls
 
             foreach ($rows as $row) {
                 // Ensure row has enough columns
-                if (count($row) < 16) continue;
-                if (empty($row[1])) continue; // Skip if no question text
+                if (count($row) < 16) {
+                    continue;
+                }
+                if (empty($row[1])) {
+                    continue;
+                } // Skip if no question text
 
-                $id = isset($row[0]) && is_numeric($row[0]) ? (int)$row[0] : 0;
+                $id = isset($row[0]) && is_numeric($row[0]) ? (int) $row[0] : 0;
 
                 // Parse Settings
                 $settings = [];
-                if (!empty($row[10])) $settings['min_value'] = (int)$row[10];
-                if (!empty($row[11])) $settings['max_value'] = (int)$row[11];
-                if (!empty($row[12])) $settings['min_characters'] = (int)$row[12];
-                if (!empty($row[13])) $settings['max_characters'] = (int)$row[13];
-                if (!empty($row[14])) $settings['placeholder_en'] = $row[14];
-                if (!empty($row[15])) $settings['placeholder_fr'] = $row[15];
+                if (! empty($row[10])) {
+                    $settings['min_value'] = (int) $row[10];
+                }
+                if (! empty($row[11])) {
+                    $settings['max_value'] = (int) $row[11];
+                }
+                if (! empty($row[12])) {
+                    $settings['min_characters'] = (int) $row[12];
+                }
+                if (! empty($row[13])) {
+                    $settings['max_characters'] = (int) $row[13];
+                }
+                if (! empty($row[14])) {
+                    $settings['placeholder_en'] = $row[14];
+                }
+                if (! empty($row[15])) {
+                    $settings['placeholder_fr'] = $row[15];
+                }
 
                 $questionData = [
                     'section_id' => $sectionId,
@@ -378,14 +399,14 @@ class QuestionCls
                     'helper_text_fr' => $row[5],
                     'is_required' => strtolower($row[6]) === 'yes' ? 1 : 0,
                     'is_active' => strtolower($row[7]) === 'yes' ? 1 : 0,
-                    'order' => (int)$row[8] ?: 0,
-                    'settings' => !empty($settings) ? $settings : null,
+                    'order' => (int) $row[8] ?: 0,
+                    'settings' => ! empty($settings) ? $settings : null,
                 ];
 
                 $question = $this->QuestionRep->StoreQuestion($questionData, $id);
 
                 // Handle Options
-                if (!empty($row[9]) && in_array($questionData['question_type'], ['single_select', 'multi_select'])) {
+                if (! empty($row[9]) && in_array($questionData['question_type'], ['single_select', 'multi_select'])) {
                     $rawOptions = explode('|', $row[9]);
                     $options = [];
                     foreach ($rawOptions as $index => $rawOpt) {
@@ -395,18 +416,18 @@ class QuestionCls
                                 'option_text_en' => trim($parts[0]),
                                 'option_text_fr' => trim($parts[1]),
                                 'order' => $index + 1,
-                                'is_active' => true
+                                'is_active' => true,
                             ];
                         } elseif (count($parts) == 1) {
                             $options[] = [
                                 'option_text_en' => trim($parts[0]),
                                 'option_text_fr' => trim($parts[0]), // Fallback
                                 'order' => $index + 1,
-                                'is_active' => true
+                                'is_active' => true,
                             ];
                         }
                     }
-                    if (!empty($options)) {
+                    if (! empty($options)) {
                         // First delete existing options if updating
                         $this->OptionRep->DeleteOptionsByQuestion($question->id);
                         $this->OptionRep->StoreOptionsForQuestion($question->id, $options);
@@ -418,10 +439,12 @@ class QuestionCls
 
             Session::flash('message', __('messages.questions_imported'));
             Session::flash('icon', 'success');
+
             return redirect()->route('managequestions', ['section_id' => $sectionId]);
         } catch (Exception $e) {
-            Session::flash('message', __('messages.something_went_wrong') . ': ' . $e->getMessage());
+            Session::flash('message', __('messages.something_went_wrong').': '.$e->getMessage());
             Session::flash('icon', 'danger');
+
             return redirect()->back();
         }
     }
@@ -431,7 +454,7 @@ class QuestionCls
      */
     public function DownloadExample()
     {
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
 
         // Set Header
@@ -456,7 +479,7 @@ class QuestionCls
 
         $col = 1;
         foreach ($headers as $label => $key) {
-            $sheet->setCellValue(Coordinate::stringFromColumnIndex($col) . '1', $label);
+            $sheet->setCellValue(Coordinate::stringFromColumnIndex($col).'1', $label);
             $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($col))->setAutoSize(true);
             $col++;
         }
@@ -541,7 +564,7 @@ class QuestionCls
         foreach ($examples as $data) {
             $col = 1;
             foreach ($headers as $label => $key) {
-                $sheet->setCellValue(Coordinate::stringFromColumnIndex($col) . $row, $data[$key]);
+                $sheet->setCellValue(Coordinate::stringFromColumnIndex($col).$row, sanitizeSpreadsheetCell($data[$key]));
                 $col++;
             }
             $row++;
@@ -551,9 +574,10 @@ class QuestionCls
         $writer = new Xlsx($spreadsheet);
 
         header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . urlencode($fileName) . '"');
+        header('Content-Disposition: attachment; filename="'.urlencode($fileName).'"');
         $writer->save('php://output');
     }
+
     /**
      * Delete all questions for a section
      */
@@ -569,6 +593,7 @@ class QuestionCls
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->back();
         }
     }

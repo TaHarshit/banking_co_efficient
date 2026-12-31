@@ -18,8 +18,7 @@ class CoachingPaymentController extends Controller
 {
     public function __construct(
         protected CoachingBookingService $bookingService
-    ) {
-    }
+    ) {}
 
     public function success(Request $request): View
     {
@@ -53,6 +52,10 @@ class CoachingPaymentController extends Controller
 
     public function cancel(Request $request): View
     {
+        if (! $request->hasValidSignature()) {
+            abort(403, 'Invalid cancel link signature.');
+        }
+
         $bookingId = $request->query('booking_id');
         $booking = $bookingId
             ? CoachingBooking::with(['session', 'request', 'coach'])->find($bookingId)
@@ -67,10 +70,12 @@ class CoachingPaymentController extends Controller
         $sigHeader = $request->header('Stripe-Signature', '');
         $secret = config('services.stripe.webhook_secret');
 
+        if (empty($secret)) {
+            return response('Webhook secret is not configured.', 500);
+        }
+
         try {
-            $event = $secret
-                ? Webhook::constructEvent($payload, $sigHeader, $secret)
-                : json_decode($payload, false, 512, JSON_THROW_ON_ERROR);
+            $event = Webhook::constructEvent($payload, $sigHeader, $secret);
         } catch (\Throwable $e) {
             return response('Invalid webhook signature.', 400);
         }
@@ -143,4 +148,3 @@ class CoachingPaymentController extends Controller
         }
     }
 }
-

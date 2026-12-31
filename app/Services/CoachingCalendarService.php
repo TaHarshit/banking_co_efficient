@@ -90,8 +90,8 @@ class CoachingCalendarService
         $step = $slotDuration + $buffer;
         $blockedSlotTimes = $dayState['blocked_slots'] ?? [];
 
-        $windowStart = Carbon::parse($date->toDateString() . ' ' . ($dayState['start_time'] ?? '10:00'), $timezone);
-        $windowEnd = Carbon::parse($date->toDateString() . ' ' . ($dayState['end_time'] ?? '17:00'), $timezone);
+        $windowStart = Carbon::parse($date->toDateString().' '.($dayState['start_time'] ?? '10:00'), $timezone);
+        $windowEnd = Carbon::parse($date->toDateString().' '.($dayState['end_time'] ?? '17:00'), $timezone);
 
         $blockedIntervals = $this->getBlockedIntervalsForDate($coach, $date, $timezone);
         $slots = [];
@@ -108,7 +108,7 @@ class CoachingCalendarService
                 $slots[] = [
                     'start' => $cursor->copy(),
                     'end' => $slotEnd->copy(),
-                    'label' => $slotTimeKey . '–' . $slotEnd->format('H:i'),
+                    'label' => $slotTimeKey.'–'.$slotEnd->format('H:i'),
                 ];
             }
 
@@ -136,8 +136,8 @@ class CoachingCalendarService
         $step = $slotDuration + $buffer;
         $blockedSlotTimes = $dayState['blocked_slots'] ?? [];
 
-        $windowStart = Carbon::parse($date->toDateString() . ' ' . ($dayState['start_time'] ?? $coach->working_hours_start ?: '10:00'), $timezone);
-        $windowEnd = Carbon::parse($date->toDateString() . ' ' . ($dayState['end_time'] ?? $coach->working_hours_end ?: '17:00'), $timezone);
+        $windowStart = Carbon::parse($date->toDateString().' '.($dayState['start_time'] ?? $coach->working_hours_start ?: '10:00'), $timezone);
+        $windowEnd = Carbon::parse($date->toDateString().' '.($dayState['end_time'] ?? $coach->working_hours_end ?: '17:00'), $timezone);
 
         $dayStart = $date->copy()->timezone($timezone)->startOfDay();
         $dayEnd = $date->copy()->timezone($timezone)->endOfDay();
@@ -188,7 +188,7 @@ class CoachingCalendarService
                     $bEnd = $booking->ends_at->copy()->timezone($timezone)->addMinutes($buffer);
                     if ($cursor->lt($bEnd) && $slotEndWithBuffer->gt($bStart)) {
                         $status = $booking->booking_status === 'held' ? 'held' : 'booked';
-                        $detail = trim(($booking->user?->name ?? '') . ' ' . ($booking->user?->surname ?? ''));
+                        $detail = trim(($booking->user?->name ?? '').' '.($booking->user?->surname ?? ''));
                         break;
                     }
                 }
@@ -201,7 +201,7 @@ class CoachingCalendarService
 
             $result[] = [
                 'time' => $timeKey,
-                'label' => $timeKey . '–' . $slotEnd->format('H:i'),
+                'label' => $timeKey.'–'.$slotEnd->format('H:i'),
                 'status' => $status,
                 'detail' => $detail,
             ];
@@ -328,7 +328,7 @@ class CoachingCalendarService
                             'coach_id' => $coach->id,
                             'coach_name' => $coach->name,
                             'starts_at' => $slot['start'],
-                            'label' => $slot['start']->format('D d M, H:i') . ' (' . $coach->name . ')',
+                            'label' => $slot['start']->format('D d M, H:i').' ('.$coach->name.')',
                         ];
 
                         if (count($proposals) >= $limit) {
@@ -387,7 +387,7 @@ class CoachingCalendarService
         $startUtc = $booking->starts_at->copy()->utc()->format('Ymd\THis\Z');
         $endUtc = $booking->ends_at->copy()->utc()->format('Ymd\THis\Z');
         $nowUtc = now()->utc()->format('Ymd\THis\Z');
-        $uid = 'coaching-booking-' . $booking->id . '@negomaster.ch';
+        $uid = 'coaching-booking-'.$booking->id.'@negomaster.ch';
         $location = $meetingUrl ?: 'Online Video (link sent 24h before)';
 
         return implode("\r\n", [
@@ -399,9 +399,9 @@ class CoachingCalendarService
             "DTSTAMP:{$nowUtc}",
             "DTSTART:{$startUtc}",
             "DTEND:{$endUtc}",
-            'SUMMARY:' . str_replace(["\r", "\n"], ' ', $title),
-            'LOCATION:' . str_replace(["\r", "\n"], ' ', $location),
-            'DESCRIPTION:' . str_replace(["\r", "\n"], ' ', "Coach: {$booking->coach->name}. Joining link: {$location}"),
+            'SUMMARY:'.str_replace(["\r", "\n"], ' ', $title),
+            'LOCATION:'.str_replace(["\r", "\n"], ' ', $location),
+            'DESCRIPTION:'.str_replace(["\r", "\n"], ' ', "Coach: {$booking->coach->name}. Joining link: {$location}"),
             'END:VEVENT',
             'END:VCALENDAR',
         ]);
@@ -501,4 +501,3 @@ class CoachingCalendarService
         return false;
     }
 }
-

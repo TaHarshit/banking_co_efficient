@@ -13,7 +13,7 @@ class PasswordSpecialCharactersTest extends TestCase
      * The special characters that must be accepted in password fields.
      */
     protected array $specialCharacters = [
-        '?', '.', ',', '_', '/', '(', ')', '&', '%', '!', '+', '"', '^', '='
+        '?', '.', ',', '_', '/', '(', ')', '&', '%', '!', '+', '"', '^', '=',
     ];
 
     /**
@@ -22,7 +22,7 @@ class PasswordSpecialCharactersTest extends TestCase
     public function test_backend_password_rule_accepts_all_required_special_characters(): void
     {
         foreach ($this->specialCharacters as $char) {
-            $password = 'Secret1' . $char;
+            $password = 'Secret1'.$char;
             $validator = Validator::make(
                 ['password' => $password],
                 ['password' => [Password::min(8)->mixedCase()->letters()->numbers()->symbols()]]
@@ -30,7 +30,7 @@ class PasswordSpecialCharactersTest extends TestCase
 
             $this->assertTrue(
                 $validator->passes(),
-                "Password validation failed for special character: {$char}. Errors: " . implode(', ', $validator->errors()->all())
+                "Password validation failed for special character: {$char}. Errors: ".implode(', ', $validator->errors()->all())
             );
         }
     }

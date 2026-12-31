@@ -8,16 +8,11 @@ use App\General\General;
 use App\Models\User;
 use App\Repositories\BaseRepository;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
-use URL;
-use Auth;
+
 // use Illuminate\Support\Facades\Auth as FacadesAuth;
 
 class UserRepository extends BaseRepository
 {
-
     public function model()
     {
         return User::class;
@@ -46,15 +41,17 @@ class UserRepository extends BaseRepository
     public function Signup($postData)
     {
         return $this->model->create([
-            'name'                  => $postData['name'],
-            'username'              => $postData['username'],
-            'email'                 => $postData['email'],
-            'password'              => Hash::make($postData['password']),
-            'user_type'             => '2',
-            'device_token'          => $postData['device_token'],
-            'business_id'           => $postData['business_id'] ?? null,
-            'status'                => $postData['status'] ?? 'active',
-            'subscribe_newsletter'  => $postData['subscribe_newsletter'] ?? false,
+            'name' => $postData['name'],
+            'username' => $postData['username'],
+            'email' => $postData['email'],
+            'password' => Hash::make($postData['password']),
+            'user_type' => '2',
+            'device_token' => $postData['device_token'],
+            'business_id' => $postData['business_id'] ?? null,
+            'status' => $postData['status'] ?? 'active',
+            'subscribe_newsletter' => $postData['subscribe_newsletter'] ?? false,
+            'privacy_policy_accepted_at' => $postData['privacy_policy_accepted_at'] ?? null,
+            'privacy_policy_version' => $postData['privacy_policy_version'] ?? null,
         ]);
     }
 
@@ -66,13 +63,14 @@ class UserRepository extends BaseRepository
     public function GetUserBySocialId($apple_id, $google_id, $email)
     {
         $que = $this->model;
-        if ($apple_id != "") {
+        if ($apple_id != '') {
             $que = $que->where('apple_id', $apple_id)->orWhere('email', $email);
-        } elseif ($google_id != "") {
+        } elseif ($google_id != '') {
             $que = $que->where('google_id', $google_id)->orWhere('email', $email);
         } else {
             return General::setResponse('VALIDATION_ERROR', __('messages.invalid_social_id'));
         }
+
         return $que->first();
     }
 
@@ -94,7 +92,7 @@ class UserRepository extends BaseRepository
     public function DeleteAccount($delete = null)
     {
         $user = auth()->user();
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
@@ -116,11 +114,12 @@ class UserRepository extends BaseRepository
     {
 
         $getUser = $this->model->find(auth()->id());
+
         return $getUser->update([
             'post_count' => ($getUser->post_count + $post_count),
             'post_spotlight_count' => ($getUser->post_spotlight_count + $post_spotlight_count),
             'apply_count' => ($getUser->apply_count + $apply_count),
-            'apply_spotlight_count' => ($getUser->apply_spotlight_count + $apply_spotlight_count)
+            'apply_spotlight_count' => ($getUser->apply_spotlight_count + $apply_spotlight_count),
         ]);
     }
 
@@ -128,11 +127,12 @@ class UserRepository extends BaseRepository
     {
 
         $getUser = $this->model->find($user_id);
+
         return $getUser->update([
             'post_count' => ($getUser->post_count + $post_count),
             'post_spotlight_count' => ($getUser->post_spotlight_count + $post_spotlight_count),
             'apply_count' => ($getUser->apply_count + $apply_count),
-            'apply_spotlight_count' => ($getUser->apply_spotlight_count + $apply_spotlight_count)
+            'apply_spotlight_count' => ($getUser->apply_spotlight_count + $apply_spotlight_count),
         ]);
     }
 }

@@ -160,10 +160,15 @@ class SummarizeCasesJob implements ShouldQueue
             ]);
 
             try {
-                $httpResponse = Http::timeout(240)->withHeaders([
+                $headers = [
                     'Accept-Language' => $this->locale,
                     'Content-Type' => 'application/json',
-                ])->post($endpoint, $payload);
+                ];
+                if ($secret = config('services.pdf_service.secret')) {
+                    $headers['X-Service-Token'] = $secret;
+                }
+
+                $httpResponse = Http::timeout(240)->withHeaders($headers)->post($endpoint, $payload);
 
                 if (! $httpResponse->successful()) {
                     $lastError = "AI service request failed with HTTP status {$httpResponse->status()}: ".$httpResponse->body();

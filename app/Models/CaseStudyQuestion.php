@@ -37,6 +37,7 @@ class CaseStudyQuestion extends Model
         if ($locale === 'fr') {
             return $this->section_name_fr ?: ($this->section_name_en ?: ($value ?: ''));
         }
+
         return $this->section_name_en ?: ($this->section_name_fr ?: ($value ?: ''));
     }
 
@@ -46,6 +47,7 @@ class CaseStudyQuestion extends Model
     public function getQuestionAttribute()
     {
         $locale = app()->getLocale();
+
         return $locale === 'fr' ? $this->question_fr : $this->question_en;
     }
 }

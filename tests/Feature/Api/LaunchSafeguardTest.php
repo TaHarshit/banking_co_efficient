@@ -5,7 +5,6 @@ namespace Tests\Feature\Api;
 use App\Models\AiJob;
 use App\Models\Business;
 use App\Models\ClientCase;
-use App\Models\LaunchUsageCounter;
 use App\Models\Plans;
 use App\Models\User;
 use App\Models\UserSubscriptions;
@@ -35,8 +34,8 @@ class LaunchSafeguardTest extends TestCase
         $suffix = uniqid();
 
         return User::create(array_merge([
-            'name' => 'Test User ' . $suffix,
-            'username' => 'user_' . $suffix,
+            'name' => 'Test User '.$suffix,
+            'username' => 'user_'.$suffix,
             'email' => "user_{$suffix}@example.com",
             'password' => bcrypt('password'),
             'status' => 'active',
@@ -89,7 +88,7 @@ class LaunchSafeguardTest extends TestCase
         $case = ClientCase::create([
             'user_id' => $user->id,
             'client_alias' => 'Client',
-            'case_reference' => 'CASE-' . uniqid(),
+            'case_reference' => 'CASE-'.uniqid(),
             'context_overview' => 'ctx',
         ]);
         $aiJob = AiJob::create([
@@ -149,7 +148,7 @@ class LaunchSafeguardTest extends TestCase
         // Business user is NOT blocked by Launch global budget
         $business = Business::create([
             'name' => 'Org',
-            'email' => 'org_' . uniqid() . '@example.com',
+            'email' => 'org_'.uniqid().'@example.com',
             'status' => 1,
             'subscription_start_date' => now()->subDay(),
             'subscription_end_date' => now()->addYear(),
@@ -192,4 +191,3 @@ class LaunchSafeguardTest extends TestCase
         $this->assertEquals('LAUNCH_FAIR_USE_LIMIT', $r4['error_code']);
     }
 }
-

@@ -74,4 +74,3 @@ class CoachingBooking extends Model
             && $this->hold_expires_at->isFuture();
     }
 }
-

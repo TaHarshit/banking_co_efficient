@@ -44,8 +44,8 @@ return new class extends Migration
                     ['user_id' => $client->user_id, 'client_id' => $client->client_id],
                     [
                         'client_alias' => $client->client_alias ?? $client->client_id,
-                        'created_at'   => $client->created_at ?? now(),
-                        'updated_at'   => $client->updated_at ?? now(),
+                        'created_at' => $client->created_at ?? now(),
+                        'updated_at' => $client->updated_at ?? now(),
                     ]
                 );
             }

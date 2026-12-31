@@ -39,7 +39,7 @@ return new class extends Migration
                 'platform',
                 'api_token',
                 'apple_id',
-                'google_id'
+                'google_id',
             ];
 
             foreach ($columns as $column) {

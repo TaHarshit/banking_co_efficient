@@ -2,10 +2,8 @@
 
 namespace App\Classes\Api;
 
-use App\Models\SkillAssessmentExamTemplate;
-use App\Models\SkillAssessmentSection;
 use App\Models\SkillAssessmentExam;
-use App\Models\SkillAssessmentExamAnswer;
+use App\Models\SkillAssessmentExamTemplate;
 use App\Repositories\Api\SkillAssessmentRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -85,7 +83,7 @@ class SkillAssessmentCls
             })
             ->first();
 
-        if (!$examTemplate) {
+        if (! $examTemplate) {
             return response()->json([
                 'status' => false,
                 'message' => 'Exam not found or inactive',
@@ -170,62 +168,106 @@ class SkillAssessmentCls
      */
     public function submitExam(int $examId, array $answers): JsonResponse
     {
-        $exam = SkillAssessmentExam::where('user_id', Auth::id())->find($examId);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($examId, $answers) {
+            $exam = SkillAssessmentExam::where('user_id', Auth::id())
+                ->lockForUpdate()
+                ->find($examId);
 
-        if (!$exam) {
+            if (! $exam) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Exam not found',
+                ], 404);
+            }
+
+            if ($exam->isCompleted() || $exam->isEvaluated()) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Exam already submitted',
+                ], 400);
+            }
+
+            // Build authoritative map of active questions allowed in this exam
+            $allowedQuestionsQuery = \App\Models\SkillAssessmentQuestion::where('is_active', true);
+            if ($exam->skill_assessment_exam_template_id) {
+                $allowedQuestionsQuery->whereHas('section', function ($q) use ($exam) {
+                    $q->where('skill_assessment_exam_template_id', $exam->skill_assessment_exam_template_id)
+                        ->where('is_active', true);
+                });
+            } elseif ($exam->skill_assessment_section_id) {
+                $allowedQuestionsQuery->where('skill_assessment_section_id', $exam->skill_assessment_section_id);
+            } else {
+                $allowedQuestionsQuery->whereRaw('1 = 0');
+            }
+
+            $allowedQuestions = $allowedQuestionsQuery
+                ->with(['options' => function ($q) {
+                    $q->where('is_active', true);
+                }])
+                ->get()
+                ->keyBy('id');
+
+            $validatedRows = [];
+            foreach ($answers as $answer) {
+                $questionId = (int) ($answer['question_id'] ?? 0);
+                $question = $allowedQuestions->get($questionId);
+                if (! $question) {
+                    return response()->json([
+                        'status' => false,
+                        'message' => 'Invalid question submitted for this exam.',
+                    ], 422);
+                }
+
+                $rawSelected = array_values(array_unique(array_map('intval', (array) ($answer['selected_option_ids'] ?? []))));
+                $validOptionIds = $question->options->pluck('id')->map(fn ($id) => (int) $id)->all();
+                $filteredOptionIds = array_values(array_intersect($rawSelected, $validOptionIds));
+
+                if ($question->isRadio() && count($rawSelected) > 1) {
+                    return response()->json([
+                        'status' => false,
+                        'message' => 'Single-choice questions accept only one selected option.',
+                    ], 422);
+                }
+
+                $validatedRows[] = [
+                    'question_id' => $questionId,
+                    'text_answer' => $answer['text_answer'] ?? null,
+                    'selected_option_ids' => $question->isOpenText() ? [] : $filteredOptionIds,
+                ];
+            }
+
+            foreach ($validatedRows as $row) {
+                $examAnswer = $this->repository->saveAnswer([
+                    'skill_assessment_exam_id' => $examId,
+                    'skill_assessment_question_id' => $row['question_id'],
+                    'text_answer' => $row['text_answer'],
+                    'selected_option_ids' => $row['selected_option_ids'],
+                ]);
+
+                $examAnswer->updateScore();
+            }
+
+            $exam->status = 'completed';
+            $exam->completed_at = now();
+            $exam->save();
+
+            $exam->calculateScore();
+            $freshExam = $exam->fresh();
+
             return response()->json([
-                'status' => false,
-                'message' => 'Exam not found',
-            ], 404);
-        }
-
-        if ($exam->isCompleted() || $exam->isEvaluated()) {
-            return response()->json([
-                'status' => false,
-                'message' => 'Exam already submitted',
-            ], 400);
-        }
-
-        // Save each answer
-        foreach ($answers as $answer) {
-            $questionId = $answer['question_id'];
-            $textAnswer = $answer['text_answer'] ?? null;
-            $selectedOptionIds = $answer['selected_option_ids'] ?? [];
-
-            // Create or update answer
-            $examAnswer = $this->repository->saveAnswer([
-                'skill_assessment_exam_id' => $examId,
-                'skill_assessment_question_id' => $questionId,
-                'text_answer' => $textAnswer,
-                'selected_option_ids' => $selectedOptionIds,
+                'status' => true,
+                'message' => 'Exam submitted successfully',
+                'data' => [
+                    'exam' => $freshExam->load('answers'),
+                    'total_score' => $freshExam->total_score,
+                    'max_score' => $freshExam->max_score,
+                    'percentage' => $freshExam->percentage,
+                    'score_scale_5' => $freshExam->score_scale_5,
+                    'average_score_5' => $freshExam->average_score_5,
+                    'section_scores' => $freshExam->section_scores,
+                ],
             ]);
-
-            // Calculate score for this answer
-            $examAnswer->updateScore();
-        }
-
-        // Mark exam as completed
-        $exam->status = 'completed';
-        $exam->completed_at = now();
-        $exam->save();
-
-        // Calculate total score
-        $exam->calculateScore();
-        $freshExam = $exam->fresh();
-
-        return response()->json([
-            'status' => true,
-            'message' => 'Exam submitted successfully',
-            'data' => [
-                'exam' => $freshExam->load('answers'),
-                'total_score' => $freshExam->total_score,
-                'max_score' => $freshExam->max_score,
-                'percentage' => $freshExam->percentage,
-                'score_scale_5' => $freshExam->score_scale_5,
-                'average_score_5' => $freshExam->average_score_5,
-                'section_scores' => $freshExam->section_scores,
-            ],
-        ]);
+        });
     }
 
     /**
@@ -238,7 +280,7 @@ class SkillAssessmentCls
             ->with(['examTemplate', 'answers.question'])
             ->find($examId);
 
-        if (!$exam) {
+        if (! $exam) {
             return response()->json([
                 'status' => false,
                 'message' => 'Exam not found',

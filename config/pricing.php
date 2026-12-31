@@ -79,4 +79,3 @@ return [
         'recharge' => env('IAP_PRODUCT_RECHARGE', 'com.negomaster.singleanaysis'),
     ],
 ];
-

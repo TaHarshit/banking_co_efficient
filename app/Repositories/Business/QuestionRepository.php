@@ -37,6 +37,7 @@ class QuestionRepository
         $maxOrder = Question::where('section_id', $sectionId)
             ->where('business_id', $businessId)
             ->max('order');
+
         return ($maxOrder ?? 0) + 1;
     }
 
@@ -50,8 +51,10 @@ class QuestionRepository
                 ->where('business_id', $data['business_id'])
                 ->firstOrFail();
             $question->update($data);
+
             return $question;
         }
+
         return Question::create($data);
     }
 
@@ -75,6 +78,7 @@ class QuestionRepository
                 ->where('business_id', $businessId)
                 ->update(['order' => $order + 1]);
         }
+
         return true;
     }
 

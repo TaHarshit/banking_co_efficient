@@ -27,7 +27,7 @@ class TotpService
     public function getOtpAuthUri(string $issuer, string $accountLabel, string $secret): string
     {
         $encodedIssuer = rawurlencode($issuer);
-        $encodedLabel = rawurlencode($issuer . ':' . $accountLabel);
+        $encodedLabel = rawurlencode($issuer.':'.$accountLabel);
 
         return "otpauth://totp/{$encodedLabel}?secret={$secret}&issuer={$encodedIssuer}&algorithm=SHA1&digits=6&period=30";
     }
@@ -69,7 +69,7 @@ class TotpService
     private function generateCodeForStep(string $secret, int $step): string
     {
         $key = $this->base32Decode($secret);
-        $binaryStep = pack('N*', 0) . pack('N*', $step);
+        $binaryStep = pack('N*', 0).pack('N*', $step);
         $hash = hash_hmac('sha1', $binaryStep, $key, true);
 
         $offset = ord($hash[19]) & 0x0F;
@@ -111,4 +111,3 @@ class TotpService
         return $output;
     }
 }
-

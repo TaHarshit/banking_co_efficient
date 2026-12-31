@@ -2,9 +2,9 @@
 
 namespace App\Repositories\Api;
 
+use App\Models\AiJob;
 use App\Models\Client;
 use App\Models\ClientCase;
-use App\Models\AiJob;
 use App\Repositories\BaseRepository;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -27,9 +27,9 @@ class ClientRepository extends BaseRepository
             $client = $this->model->where('id', $id)->where('user_id', $userId)->first();
             if ($client) {
                 $client->update([
-                    'client_id'    => $clientId ?: $client->client_id,
+                    'client_id' => $clientId ?: $client->client_id,
                     'client_alias' => $clientAlias ?: $client->client_alias,
-                    'notes'        => $notes !== null ? $notes : $client->notes,
+                    'notes' => $notes !== null ? $notes : $client->notes,
                 ]);
 
                 return $client;
@@ -40,7 +40,7 @@ class ClientRepository extends BaseRepository
             ['user_id' => $userId, 'client_id' => $clientId],
             [
                 'client_alias' => $clientAlias ?: $clientId,
-                'notes'        => $notes,
+                'notes' => $notes,
             ]
         );
     }
@@ -53,13 +53,13 @@ class ClientRepository extends BaseRepository
             $trimmedSearch = trim($search);
             $query->where(function ($q) use ($search, $trimmedSearch) {
                 $q->where('clients.client_id', 'LIKE', "%{$search}%")
-                  ->orWhere('clients.client_alias', 'LIKE', "%{$search}%")
-                  ->orWhere('clients.notes', 'LIKE', "%{$search}%");
+                    ->orWhere('clients.client_alias', 'LIKE', "%{$search}%")
+                    ->orWhere('clients.notes', 'LIKE', "%{$search}%");
 
                 if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmedSearch)) {
                     try {
                         $dateStart = Carbon::createFromFormat('Y-m-d', $trimmedSearch)->startOfDay();
-                        $dateEnd   = Carbon::createFromFormat('Y-m-d', $trimmedSearch)->endOfDay();
+                        $dateEnd = Carbon::createFromFormat('Y-m-d', $trimmedSearch)->endOfDay();
                         $q->orWhereBetween('clients.created_at', [$dateStart, $dateEnd]);
                     } catch (\Exception $e) {
                         // Ignore invalid date format
@@ -85,20 +85,22 @@ class ClientRepository extends BaseRepository
             }
         } else {
             $fromDate = $filters['from_date'] ?? null;
-            $toDate   = $filters['to_date'] ?? null;
+            $toDate = $filters['to_date'] ?? null;
 
             if (! empty($fromDate)) {
                 try {
                     $start = Carbon::parse($fromDate)->startOfDay();
                     $query->where('clients.created_at', '>=', $start);
-                } catch (\Exception $e) {}
+                } catch (\Exception $e) {
+                }
             }
 
             if (! empty($toDate)) {
                 try {
                     $end = Carbon::parse($toDate)->endOfDay();
                     $query->where('clients.created_at', '<=', $end);
-                } catch (\Exception $e) {}
+                } catch (\Exception $e) {
+                }
             }
         }
 
@@ -114,9 +116,9 @@ class ClientRepository extends BaseRepository
             ->groupBy('client_id', 'user_id');
 
         $paginator = $query->leftJoinSub($casesSubquery, 'case_stats', function ($join) {
-                $join->whereRaw('clients.client_id = case_stats.client_id COLLATE utf8mb4_unicode_ci')
-                     ->on('clients.user_id', '=', 'case_stats.user_id');
-            })
+            $join->whereRaw('clients.client_id = case_stats.client_id COLLATE utf8mb4_unicode_ci')
+                ->on('clients.user_id', '=', 'case_stats.user_id');
+        })
             ->select(
                 'clients.*',
                 DB::raw('COALESCE(case_stats.total_cases, 0) as total_cases'),
@@ -150,7 +152,7 @@ class ClientRepository extends BaseRepository
             ->where(function ($q) use ($clientIdOrId) {
                 if (is_numeric($clientIdOrId)) {
                     $q->where('id', (int) $clientIdOrId)
-                      ->orWhere('client_id', $clientIdOrId);
+                        ->orWhere('client_id', $clientIdOrId);
                 } else {
                     $q->where('client_id', $clientIdOrId);
                 }

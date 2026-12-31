@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Admin\SkillAssessmentQuestionCls;
+use App\Http\Controllers\Controller;
 use App\Models\SkillAssessmentExamTemplate;
 use App\Models\SkillAssessmentSection;
 use Illuminate\Http\Request;
@@ -27,7 +27,7 @@ class SkillAssessmentQuestionController extends Controller
         $source = $request->query('source');
 
         // Determine exam template from section if not directly provided
-        if ($selectedSectionId && !$examTemplateId) {
+        if ($selectedSectionId && ! $examTemplateId) {
             $section = SkillAssessmentSection::find($selectedSectionId);
             if ($section) {
                 $examTemplateId = $section->skill_assessment_exam_template_id;
@@ -80,7 +80,7 @@ class SkillAssessmentQuestionController extends Controller
     public function UpdateSkillAssessmentQuestion($id)
     {
         $data = $this->SkillAssessmentQuestionCls->GetQuestionWithOptions($id);
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('manageskillassessmentquestions');
         }
 
@@ -130,6 +130,7 @@ class SkillAssessmentQuestionController extends Controller
         }
 
         $id = $request->input('id', 0);
+
         return $this->SkillAssessmentQuestionCls->StoreQuestion($request, $id);
     }
 
@@ -148,6 +149,7 @@ class SkillAssessmentQuestionController extends Controller
     {
         $id = $request->input('id');
         $status = $request->input('status');
+
         return $this->SkillAssessmentQuestionCls->ChangeStatus($id, $status);
     }
 

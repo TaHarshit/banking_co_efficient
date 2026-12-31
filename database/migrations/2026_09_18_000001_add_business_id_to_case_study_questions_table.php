@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (Schema::hasTable('case_study_questions') && !Schema::hasColumn('case_study_questions', 'business_id')) {
+        if (Schema::hasTable('case_study_questions') && ! Schema::hasColumn('case_study_questions', 'business_id')) {
             Schema::table('case_study_questions', function (Blueprint $table) {
                 $table->foreignId('business_id')
                     ->nullable()

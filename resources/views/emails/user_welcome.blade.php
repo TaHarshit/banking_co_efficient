@@ -39,39 +39,26 @@
                             </p>
 
                             <p style="margin: 0 0 20px 0; font-size: 16px; line-height: 1.6; color: #4a5568;">
-                                Your account has been successfully created on <strong>NegoMaster</strong>. You can now
-                                log in using the credentials below:
+                                Your account has been created on <strong>NegoMaster</strong>. For your security, set your personal password using the link below before signing in:
                             </p>
 
-                            <!-- Credentials Card -->
+                            <!-- Account Card -->
                             <div
                                 style="background-color: #f7fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 20px; margin: 25px 0;">
                                 <table role="presentation" border="0" cellpadding="0" cellspacing="0"
                                     width="100%">
                                     <tr>
-                                        <td style="padding-bottom: 8px; font-size: 14px; color: #718096; width: 100px;">
+                                        <td style="font-size: 14px; color: #718096; width: 100px;">
                                             <strong>Email:</strong>
                                         </td>
-                                        <td style="padding-bottom: 8px; font-size: 14px; color: #2d3748;">
+                                        <td style="font-size: 14px; color: #2d3748;">
                                             {{ $user->email }}</td>
                                     </tr>
-                                    @if (!empty($password))
-                                        <tr>
-                                            <td style="font-size: 14px; color: #718096;"><strong>Password:</strong></td>
-                                            <td style="font-size: 14px; color: #2d3748;">{{ $password }}</td>
-                                        </tr>
-                                    @endif
                                 </table>
                             </div>
 
-                            <p
-                                style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #e53e3e; font-weight: 600;">
-                                For security reasons, we strongly recommend that you change your password immediately
-                                after your first login.
-                            </p>
-
                             <p style="margin: 0 0 20px 0; font-size: 16px; line-height: 1.6; color: #4a5568;">
-                                You can set or reset your password directly by clicking the button below:
+                                Click the button below to choose your password:
                             </p>
 
                             <!-- Action button -->

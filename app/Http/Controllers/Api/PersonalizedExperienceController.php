@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Api\PersonalizedExperienceCls;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -19,7 +19,7 @@ class PersonalizedExperienceController extends Controller
     /**
      * Get all sections with questions
      * GET /api/experience/sections
-     * 
+     *
      * For authenticated users with a business_id, returns business-specific sections.
      * Also supports 'business_code' header to specify business without authentication.
      * Falls back to admin sections if business has no custom sections.
@@ -35,22 +35,18 @@ class PersonalizedExperienceController extends Controller
             $locale = 'en';
         }
 
-        // Get business_id from multiple sources (priority order)
-        $businessId = null;
-
-        // 1. Check if business_code header is provided
-        $businessCode = $request->header('business_code') ?? $request->header('business-code');
-        if ($businessCode) {
-            $business = \App\Models\Business::where('business_code', $businessCode)->first();
-            if ($business) {
-                $businessId = $business->id;
+        // Scope strictly to the authenticated user's organization; allow business_code only if unlinked
+        $businessId = Auth::check() ? (Auth::user()->business_id ?? null) : null;
+        if (! $businessId) {
+            $businessCode = $request->header('business_code') ?? $request->header('business-code');
+            if ($businessCode) {
+                $business = \App\Models\Business::where('business_code', $businessCode)
+                    ->where('status', 1)
+                    ->first();
+                if ($business) {
+                    $businessId = $business->id;
+                }
             }
-        }
-
-        // 2. If no business_code, check if user is authenticated and has business_id
-        if (!$businessId && Auth::check()) {
-            $user = Auth::user();
-            $businessId = $user->business_id ?? null;
         }
 
         $result = $this->ExperienceCls->GetExperienceData($locale, $businessId);
@@ -150,7 +146,7 @@ class PersonalizedExperienceController extends Controller
                 $businessId = $business->id;
             }
         }
-        if (!$businessId && Auth::check()) {
+        if (! $businessId && Auth::check()) {
             $user = Auth::user();
             $businessId = $user->business_id ?? null;
         }

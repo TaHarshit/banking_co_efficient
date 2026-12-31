@@ -15,11 +15,11 @@ class AdminActivityLog extends Model
         'module_id',
         'description',
         'data',
-        'ip_address'
+        'ip_address',
     ];
 
     protected $casts = [
-        'data' => 'array'
+        'data' => 'array',
     ];
 
     public function admin()

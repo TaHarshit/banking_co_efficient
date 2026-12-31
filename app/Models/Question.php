@@ -42,8 +42,11 @@ class Question extends Model
      * Question type constants
      */
     const TYPE_SINGLE_SELECT = 'single_select';
+
     const TYPE_MULTI_SELECT = 'multi_select';
+
     const TYPE_RATING_SCALE = 'rating_scale';
+
     const TYPE_TEXT_INPUT = 'text_input';
 
     /**
@@ -84,6 +87,7 @@ class Question extends Model
     public function getQuestionTextAttribute()
     {
         $locale = app()->getLocale();
+
         return $locale === 'fr' ? $this->question_text_fr : $this->question_text_en;
     }
 
@@ -93,6 +97,7 @@ class Question extends Model
     public function getHelperTextAttribute()
     {
         $locale = app()->getLocale();
+
         return $locale === 'fr' ? $this->helper_text_fr : $this->helper_text_en;
     }
 

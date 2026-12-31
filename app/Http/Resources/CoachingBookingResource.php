@@ -50,8 +50,7 @@ class CoachingBookingResource extends JsonResource
             'hold_expires_at_utc' => $this->hold_expires_at?->copy()->utc()->toIso8601String(),
             'seconds_remaining' => $secondsRemaining,
             'meeting_url' => $meetingUrl,
-            'calendar_ics_url' => url('/api/coaching/bookings/' . $this->id . '/calendar.ics'),
+            'calendar_ics_url' => url('/api/coaching/bookings/'.$this->id.'/calendar.ics'),
         ];
     }
 }
-

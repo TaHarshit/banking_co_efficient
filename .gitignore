@@ -19,6 +19,15 @@ yarn-error.log
 /.idea
 /.vscode
 /api-log
+/public/api-log
+/public/public
+/public/check-queue.php
+/public/assets.zip
 /screenshots
 /storage/framework/*.php
+/storage/certs/apple/*.p8
 /docker-compose/bytebase
+/pdf_service/.env
+.env.docker
+__pycache__/
+*.pyc

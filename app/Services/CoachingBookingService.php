@@ -14,8 +14,7 @@ class CoachingBookingService
 {
     public function __construct(
         protected CoachingStripeService $stripeService
-    ) {
-    }
+    ) {}
 
     /**
      * Check whether a user satisfies a session's visibility rule.
@@ -194,4 +193,3 @@ class CoachingBookingService
         return $count;
     }
 }
-

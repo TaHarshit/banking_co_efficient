@@ -96,34 +96,66 @@
             return;
         }
 
-        container.innerHTML = slots.map(slot => {
-            let badge = '<span class="badge bg-success">Available</span>';
-            let actionBtn = `<button type="button" class="btn btn-sm btn-outline-danger" onclick="toggleSingleSlot('${slot.time}')">Block slot</button>`;
+        container.innerHTML = '';
+        slots.forEach(slot => {
+            const row = document.createElement('div');
+            row.className = 'list-group-item d-flex justify-content-between align-items-center';
+
+            const left = document.createElement('div');
+            const labelEl = document.createElement('strong');
+            labelEl.className = 'me-2';
+            labelEl.textContent = slot.label || '';
+            left.appendChild(labelEl);
+
+            const badge = document.createElement('span');
+            let actionEl = null;
 
             if (slot.status === 'blocked') {
-                badge = '<span class="badge bg-secondary">Blocked</span>';
-                actionBtn = `<button type="button" class="btn btn-sm btn-outline-success" onclick="toggleSingleSlot('${slot.time}')">Unblock</button>`;
+                badge.className = 'badge bg-secondary';
+                badge.textContent = 'Blocked';
+                actionEl = document.createElement('button');
+                actionEl.type = 'button';
+                actionEl.className = 'btn btn-sm btn-outline-success';
+                actionEl.textContent = 'Unblock';
+                actionEl.addEventListener('click', () => toggleSingleSlot(slot.time));
             } else if (slot.status === 'session') {
-                badge = `<span class="badge bg-primary">Fixed session: ${slot.detail || ''}</span>`;
-                actionBtn = '<span class="text-muted small">Auto-blocked</span>';
+                badge.className = 'badge bg-primary';
+                badge.textContent = 'Fixed session: ' + (slot.detail || '');
+                actionEl = document.createElement('span');
+                actionEl.className = 'text-muted small';
+                actionEl.textContent = 'Auto-blocked';
             } else if (slot.status === 'booked') {
-                badge = `<span class="badge bg-info text-dark">Booked: ${slot.detail || ''}</span>`;
-                actionBtn = '<span class="text-muted small">Confirmed</span>';
+                badge.className = 'badge bg-info text-dark';
+                badge.textContent = 'Booked: ' + (slot.detail || '');
+                actionEl = document.createElement('span');
+                actionEl.className = 'text-muted small';
+                actionEl.textContent = 'Confirmed';
             } else if (slot.status === 'held') {
-                badge = `<span class="badge bg-warning text-dark">Held (15m): ${slot.detail || ''}</span>`;
-                actionBtn = '<span class="text-muted small">Payment pending</span>';
+                badge.className = 'badge bg-warning text-dark';
+                badge.textContent = 'Held (15m): ' + (slot.detail || '');
+                actionEl = document.createElement('span');
+                actionEl.className = 'text-muted small';
+                actionEl.textContent = 'Payment pending';
+            } else {
+                badge.className = 'badge bg-success';
+                badge.textContent = 'Available';
+                actionEl = document.createElement('button');
+                actionEl.type = 'button';
+                actionEl.className = 'btn btn-sm btn-outline-danger';
+                actionEl.textContent = 'Block slot';
+                actionEl.addEventListener('click', () => toggleSingleSlot(slot.time));
             }
 
-            return `
-                <div class="list-group-item d-flex justify-content-between align-items-center">
-                    <div>
-                        <strong class="me-2">${slot.label}</strong>
-                        ${badge}
-                    </div>
-                    <div>${actionBtn}</div>
-                </div>
-            `;
-        }).join('');
+            left.appendChild(badge);
+            const right = document.createElement('div');
+            if (actionEl) {
+                right.appendChild(actionEl);
+            }
+
+            row.appendChild(left);
+            row.appendChild(right);
+            container.appendChild(row);
+        });
     }
 
     function saveDaySettings() {

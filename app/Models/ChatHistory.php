@@ -13,13 +13,13 @@ class ChatHistory extends Model
         'answer',
         'suggestions',
         'images',
-        'reference_pages'
+        'reference_pages',
     ];
 
     protected $casts = [
         'suggestions' => 'array',
         'images' => 'array',
-        'reference_pages' => 'array'
+        'reference_pages' => 'array',
     ];
 
     public function user()

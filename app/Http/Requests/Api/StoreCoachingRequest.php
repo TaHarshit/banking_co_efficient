@@ -41,4 +41,3 @@ class StoreCoachingRequest extends FormRequest
         ];
     }
 }
-

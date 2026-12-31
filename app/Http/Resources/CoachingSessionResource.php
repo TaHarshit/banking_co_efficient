@@ -52,4 +52,3 @@ class CoachingSessionResource extends JsonResource
         ];
     }
 }
-

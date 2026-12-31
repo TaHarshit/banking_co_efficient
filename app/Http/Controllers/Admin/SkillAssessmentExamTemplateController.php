@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
 use App\Classes\Admin\SkillAssessmentExamTemplateCls;
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 
 class SkillAssessmentExamTemplateController extends Controller
@@ -22,6 +22,7 @@ class SkillAssessmentExamTemplateController extends Controller
     {
         $source = request()->query('source');
         $examTemplates = $this->ExamTemplateCls->GetAllExamTemplates($source);
+
         return view('skill-assessment.exams.manage', compact('examTemplates', 'source'));
     }
 
@@ -31,6 +32,7 @@ class SkillAssessmentExamTemplateController extends Controller
     public function CreateExamTemplate()
     {
         $nextOrder = $this->ExamTemplateCls->GetNextOrder();
+
         return view('skill-assessment.exams.addedit', compact('nextOrder'));
     }
 
@@ -40,9 +42,10 @@ class SkillAssessmentExamTemplateController extends Controller
     public function UpdateExamTemplate($id)
     {
         $data = $this->ExamTemplateCls->GetExamTemplate($id);
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('manageskillassessmentexamtemplates');
         }
+
         return view('skill-assessment.exams.addedit', compact('data'));
     }
 
@@ -66,6 +69,7 @@ class SkillAssessmentExamTemplateController extends Controller
         ]);
 
         $id = $request->input('id', 0);
+
         return $this->ExamTemplateCls->StoreExamTemplate($request, $id);
     }
 
@@ -84,6 +88,7 @@ class SkillAssessmentExamTemplateController extends Controller
     {
         $id = $request->input('id');
         $status = $request->input('status');
+
         return $this->ExamTemplateCls->ChangeStatus($id, $status);
     }
 }

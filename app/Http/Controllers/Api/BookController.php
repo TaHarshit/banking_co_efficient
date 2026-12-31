@@ -19,29 +19,35 @@ class BookController extends Controller
 {
     public function __construct(
         protected PdfSecurityService $pdfSecurityService
-    ) {
-    }
+    ) {}
 
     /**
      * Request secure access and dynamic watermark metadata for the book PDF
      * Supports language selection via query param (?lang=en/fr) or header
-     *
-     * @param Request $request
-     * @return \Illuminate\Http\Response
      */
     public function getSecureAccess(Request $request): Response
     {
         try {
             $user = Auth::user();
-            if (!$user) {
+            if (! $user) {
                 $data = General::setResponse('UNAUTHORIZED', 'User not authenticated.');
+
+                return get_response($request, $data);
+            }
+
+            $isLaunchPhase = config('pricing.phase') === 'launch';
+            $isAdminUser = ((int) $user->user_type === 1 || strtolower((string) $user->user_type) === 'admin');
+            if (! $isLaunchPhase && ! $isAdminUser && ! $user->isSubscriptionActive()) {
+                $data = General::setResponse('FORBIDDEN', 'An active subscription or trial is required to access the book.');
+                $data['error_code'] = 'FEATURE_LOCKED';
+
                 return get_response($request, $data);
             }
 
             // Detect language (from param, body, or header)
-            $requestedLang = $request->input('lang') 
-                ?: $request->header('Accept-Language') 
-                ?: $request->header('lang') 
+            $requestedLang = $request->input('lang')
+                ?: $request->header('Accept-Language')
+                ?: $request->header('lang')
                 ?: 'en';
 
             $bookId = $request->input('book_id');
@@ -51,21 +57,22 @@ class BookController extends Controller
                 $book = Book::where('id', $bookId)->where('is_active', true)->first();
             }
 
-            if (!$book) {
+            if (! $book) {
                 $book = $this->pdfSecurityService->getOrCreateBookForLanguage($requestedLang);
             }
 
-            if (!$book || !File::exists($book->file_path)) {
+            if (! $book || ! File::exists($book->file_path)) {
                 $data = General::setResponse('NOT_FOUND', 'Book PDF document not found in private storage.');
+
                 return get_response($request, $data);
             }
 
             // Read device & client information
-            $appVersion = $request->header('app-version') 
-                ?: $request->header('X-App-Version') 
+            $appVersion = $request->header('app-version')
+                ?: $request->header('X-App-Version')
                 ?: $request->input('app_version', '1.0.0');
 
-            $platform = $request->header('platform') 
+            $platform = $request->header('platform')
                 ?: $request->input('platform', 'MOBILE');
 
             // Generate unique session tracking token
@@ -128,11 +135,12 @@ class BookController extends Controller
 
             return get_response($request, $data);
         } catch (\Exception $e) {
-            Log::error('Book Secure Access API Error: ' . $e->getMessage(), [
+            Log::error('Book Secure Access API Error: '.$e->getMessage(), [
                 'trace' => $e->getTraceAsString(),
             ]);
 
             $data = General::setResponse('OTHER_ERROR', $e->getMessage());
+
             return get_response($request, $data);
         }
     }
@@ -140,15 +148,13 @@ class BookController extends Controller
     /**
      * Stream the PDF binary with embedded digital tracking metadata
      *
-     * @param Request $request
-     * @param string $token
      * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
      */
     public function stream(Request $request, string $token)
     {
         try {
             // Verify signed route signature
-            if (!$request->hasValidSignature()) {
+            if (! $request->hasValidSignature()) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Invalid or expired signature URL.',
@@ -160,7 +166,7 @@ class BookController extends Controller
                 ->where('access_token', $token)
                 ->first();
 
-            if (!$accessLog) {
+            if (! $accessLog) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Invalid access token.',
@@ -175,7 +181,7 @@ class BookController extends Controller
             }
 
             $book = $accessLog->book;
-            if (!$book || !File::exists($book->file_path)) {
+            if (! $book || ! File::exists($book->file_path)) {
                 return response()->json([
                     'success' => false,
                     'message' => 'The requested document file does not exist.',
@@ -187,7 +193,7 @@ class BookController extends Controller
 
             // User info (fallback to finding user if relation was null)
             $user = $accessLog->user ?? User::find($accessLog->user_id);
-            if (!$user) {
+            if (! $user) {
                 $user = new User(['id' => $accessLog->user_id, 'name' => 'Licensed User']);
                 $user->id = $accessLog->user_id ?: 0;
             }
@@ -203,12 +209,12 @@ class BookController extends Controller
 
             $securedPdfContent = $this->pdfSecurityService->injectMetadata($rawPdfContent, $metadata);
 
-            $fileName = 'Book_' . strtoupper($book->lang ?? 'EN') . '_' . ($book->document_id ?: 'Document') . '.pdf';
+            $fileName = 'Book_'.strtoupper($book->lang ?? 'EN').'_'.($book->document_id ?: 'Document').'.pdf';
 
             return response($securedPdfContent, 200, [
                 'Content-Type' => 'application/pdf',
                 'Content-Length' => strlen($securedPdfContent),
-                'Content-Disposition' => 'inline; filename="' . $fileName . '"',
+                'Content-Disposition' => 'inline; filename="'.$fileName.'"',
                 'Cache-Control' => 'private, no-store, no-cache, must-revalidate, max-age=0',
                 'Pragma' => 'no-cache',
                 'Expires' => '0',
@@ -219,7 +225,7 @@ class BookController extends Controller
                 'X-Pdf-App-Version' => $accessLog->app_version ?? '1.0.0',
             ]);
         } catch (\Exception $e) {
-            Log::error('Book PDF Streaming Error: ' . $e->getMessage(), [
+            Log::error('Book PDF Streaming Error: '.$e->getMessage(), [
                 'token' => $token,
                 'trace' => $e->getTraceAsString(),
             ]);
@@ -227,23 +233,19 @@ class BookController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'An error occurred while streaming the PDF.',
-                'error' => $e->getMessage(),
             ], 500);
         }
     }
 
     /**
      * Get book information, available languages, and security status
-     *
-     * @param Request $request
-     * @return \Illuminate\Http\Response
      */
     public function details(Request $request): Response
     {
         try {
-            $requestedLang = $request->input('lang') 
-                ?: $request->header('Accept-Language') 
-                ?: $request->header('lang') 
+            $requestedLang = $request->input('lang')
+                ?: $request->header('Accept-Language')
+                ?: $request->header('lang')
                 ?: 'en';
 
             $currentBook = $this->pdfSecurityService->getOrCreateBookForLanguage($requestedLang);
@@ -257,7 +259,7 @@ class BookController extends Controller
                     'lang' => $currentBook->lang ?? 'en',
                     'document_id' => $currentBook->document_id,
                     'file_size' => $currentBook->file_size,
-                    'file_size_formatted' => round(($currentBook->file_size ?: 0) / 1024 / 1024, 2) . ' MB',
+                    'file_size_formatted' => round(($currentBook->file_size ?: 0) / 1024 / 1024, 2).' MB',
                     'is_active' => $currentBook->is_active,
                     'updated_at' => $currentBook->updated_at?->toIso8601String(),
                 ],
@@ -267,6 +269,7 @@ class BookController extends Controller
             return get_response($request, $data);
         } catch (\Exception $e) {
             $data = General::setResponse('OTHER_ERROR', $e->getMessage());
+
             return get_response($request, $data);
         }
     }

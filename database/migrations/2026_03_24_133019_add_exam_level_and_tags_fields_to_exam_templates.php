@@ -13,18 +13,18 @@ return new class extends Migration
     {
         Schema::table('skill_assessment_exam_templates', function (Blueprint $table) {
             // Add exam level fields if they don't exist
-            if (!Schema::hasColumn('skill_assessment_exam_templates', 'exam_level')) {
+            if (! Schema::hasColumn('skill_assessment_exam_templates', 'exam_level')) {
                 $table->string('exam_level')->nullable()->after('passing_percentage');
             }
-            if (!Schema::hasColumn('skill_assessment_exam_templates', 'exam_level_fr')) {
+            if (! Schema::hasColumn('skill_assessment_exam_templates', 'exam_level_fr')) {
                 $table->string('exam_level_fr')->nullable()->after('exam_level');
             }
-            
+
             // Add tags fields if they don't exist
-            if (!Schema::hasColumn('skill_assessment_exam_templates', 'tags')) {
+            if (! Schema::hasColumn('skill_assessment_exam_templates', 'tags')) {
                 $table->json('tags')->nullable()->after('exam_level_fr');
             }
-            if (!Schema::hasColumn('skill_assessment_exam_templates', 'tags_fr')) {
+            if (! Schema::hasColumn('skill_assessment_exam_templates', 'tags_fr')) {
                 $table->json('tags_fr')->nullable()->after('tags');
             }
         });
@@ -43,7 +43,7 @@ return new class extends Migration
             if (Schema::hasColumn('skill_assessment_exam_templates', 'exam_level_fr')) {
                 $table->dropColumn('exam_level_fr');
             }
-            
+
             // Remove tags fields
             if (Schema::hasColumn('skill_assessment_exam_templates', 'tags')) {
                 $table->dropColumn('tags');

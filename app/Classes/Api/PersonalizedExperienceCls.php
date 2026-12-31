@@ -2,21 +2,24 @@
 
 namespace App\Classes\Api;
 
-use App\Repositories\Admin\SectionRepository;
-use App\Repositories\Admin\QuestionRepository;
-use App\Repositories\Admin\QuestionOptionRepository;
-use App\Repositories\Api\UserResponseRepository;
 use App\Models\Question;
 use App\Models\User;
 use App\Models\UserResponse;
+use App\Repositories\Admin\QuestionOptionRepository;
+use App\Repositories\Admin\QuestionRepository;
+use App\Repositories\Admin\SectionRepository;
+use App\Repositories\Api\UserResponseRepository;
 use Exception;
 use Illuminate\Support\Facades\DB;
 
 class PersonalizedExperienceCls
 {
     protected $SectionRep;
+
     protected $QuestionRep;
+
     protected $OptionRep;
+
     protected $ResponseRep;
 
     public function __construct(
@@ -152,7 +155,7 @@ class PersonalizedExperienceCls
                 $questionId = $response['question_id'];
                 $question = $this->QuestionRep->GetQuestion($questionId);
 
-                if (!$question) {
+                if (! $question) {
                     continue;
                 }
 
@@ -208,7 +211,7 @@ class PersonalizedExperienceCls
                         break;
 
                     case Question::TYPE_TEXT_INPUT:
-                        if (isset($response['text_value']) && !empty($response['text_value'])) {
+                        if (isset($response['text_value']) && ! empty($response['text_value'])) {
                             $this->ResponseRep->StoreResponse([
                                 'user_id' => $userId,
                                 'question_id' => $questionId,

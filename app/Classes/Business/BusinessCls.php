@@ -3,13 +3,12 @@
 namespace App\Classes\Business;
 
 use App\Repositories\Admin\BusinessRepository;
+use Exception;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
-use Exception;
 
 class BusinessCls
 {
-
     protected $BusinessRep;
 
     public function __construct(BusinessRepository $BusinessRep)
@@ -22,22 +21,22 @@ class BusinessCls
         try {
             $business = $this->BusinessRep->SetupPassword($token, $password);
 
-            if (!$business) {
+            if (! $business) {
                 return [
                     'success' => false,
-                    'message' => 'Invalid or expired token'
+                    'message' => 'Invalid or expired token',
                 ];
             }
 
             return [
                 'success' => true,
                 'message' => 'Password set up successfully',
-                'business' => $business
+                'business' => $business,
             ];
         } catch (Exception $e) {
             return [
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ];
         }
     }
@@ -53,9 +52,10 @@ class BusinessCls
 
                 if ($business->status != 1) {
                     Auth::guard('business')->logout();
+
                     return [
                         'success' => false,
-                        'message' => 'Your account is inactive. Please contact administrator.'
+                        'message' => 'Your account is inactive. Please contact administrator.',
                     ];
                 }
 
@@ -65,7 +65,7 @@ class BusinessCls
                 return [
                     'success' => true,
                     'message' => 'Login successful',
-                    'business' => $business
+                    'business' => $business,
                 ];
             }
 
@@ -75,14 +75,14 @@ class BusinessCls
                 if ($manager->status != 1) {
                     return [
                         'success' => false,
-                        'message' => 'Your manager account is inactive. Please contact your bank administrator.'
+                        'message' => 'Your manager account is inactive. Please contact your bank administrator.',
                     ];
                 }
 
-                if (!$manager->business || $manager->business->status != 1) {
+                if (! $manager->business || $manager->business->status != 1) {
                     return [
                         'success' => false,
-                        'message' => 'Your bank account is inactive. Please contact administrator.'
+                        'message' => 'Your bank account is inactive. Please contact administrator.',
                     ];
                 }
 
@@ -92,10 +92,10 @@ class BusinessCls
                 // Clear any previous MFA/admin state and set Bank Manager session variables
                 session()->forget(['mfa_verified_business', 'mfa_pending_secret_business']);
                 session([
-                    'business_role'      => 'manager',
-                    'manager_id'         => $manager->id,
-                    'manager_name'       => $manager->name,
-                    'manager_email'      => $manager->email,
+                    'business_role' => 'manager',
+                    'manager_id' => $manager->id,
+                    'manager_name' => $manager->name,
+                    'manager_email' => $manager->email,
                     'manager_department' => $manager->department,
                 ]);
 
@@ -103,18 +103,18 @@ class BusinessCls
                     'success' => true,
                     'message' => 'Login successful',
                     'business' => $manager->business,
-                    'is_manager' => true
+                    'is_manager' => true,
                 ];
             }
 
             return [
                 'success' => false,
-                'message' => 'Invalid email or password'
+                'message' => 'Invalid email or password',
             ];
         } catch (Exception $e) {
             return [
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ];
         }
     }
@@ -133,10 +133,10 @@ class BusinessCls
         try {
             $business = $this->BusinessRep->GetBusiness($id);
 
-            if (!$business) {
+            if (! $business) {
                 return [
                     'success' => false,
-                    'message' => 'Business not found'
+                    'message' => 'Business not found',
                 ];
             }
 
@@ -144,12 +144,12 @@ class BusinessCls
 
             return [
                 'success' => true,
-                'message' => 'Profile updated successfully'
+                'message' => 'Profile updated successfully',
             ];
         } catch (Exception $e) {
             return [
                 'success' => false,
-                'message' => $e->getMessage()
+                'message' => $e->getMessage(),
             ];
         }
     }

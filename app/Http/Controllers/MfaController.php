@@ -12,9 +12,7 @@ use Illuminate\Support\Facades\Mail;
 
 class MfaController extends Controller
 {
-    public function __construct(private TotpService $totp)
-    {
-    }
+    public function __construct(private TotpService $totp) {}
 
     public function showSetup(Request $request)
     {
@@ -139,17 +137,18 @@ class MfaController extends Controller
                 'hash' => Hash::make($otp),
                 'expires_at' => now()->addMinutes(10)->timestamp,
                 'sent_at' => time(),
+                'attempts' => 0,
             ],
         ]);
 
         try {
             Mail::to($label)->send(new \App\Mail\DailyMail(
-                __('messages.mfa_email_otp_subject') . ' - ' . config('app.name'),
+                __('messages.mfa_email_otp_subject').' - '.config('app.name'),
                 'emails.mfa-otp',
                 ['name' => $actor->name ?? $label, 'otp' => $otp]
             ));
         } catch (\Exception $e) {
-            Log::error('Failed to send MFA backup email OTP: ' . $e->getMessage());
+            Log::error('Failed to send MFA backup email OTP: '.$e->getMessage());
 
             return back()->withErrors(['code' => __('messages.mfa_email_otp_send_failed')]);
         }
@@ -175,9 +174,19 @@ class MfaController extends Controller
         if (! $totpValid) {
             $otpKey = "mfa_email_otp_{$context}";
             $emailOtp = session($otpKey);
-            if ($emailOtp && ($emailOtp['expires_at'] ?? 0) >= time() && Hash::check($normalizedCode, $emailOtp['hash'] ?? '')) {
-                $emailOtpValid = true;
-                session()->forget($otpKey);
+            if ($emailOtp && ($emailOtp['expires_at'] ?? 0) >= time()) {
+                if (Hash::check($normalizedCode, $emailOtp['hash'] ?? '')) {
+                    $emailOtpValid = true;
+                    session()->forget($otpKey);
+                } else {
+                    $attempts = (int) ($emailOtp['attempts'] ?? 0) + 1;
+                    if ($attempts >= 5) {
+                        session()->forget($otpKey);
+                    } else {
+                        $emailOtp['attempts'] = $attempts;
+                        session([$otpKey => $emailOtp]);
+                    }
+                }
             }
         }
 
@@ -238,4 +247,3 @@ class MfaController extends Controller
         return route('business.dashboard');
     }
 }
-

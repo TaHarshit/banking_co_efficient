@@ -2,16 +2,18 @@
 
 namespace App\Classes\Admin;
 
-use Illuminate\Support\Facades\Session;
-use App\Repositories\Admin\SkillAssessmentQuestionRepository;
 use App\Repositories\Admin\SkillAssessmentQuestionOptionRepository;
+use App\Repositories\Admin\SkillAssessmentQuestionRepository;
 use App\Repositories\Admin\SkillAssessmentSectionRepository;
 use Exception;
+use Illuminate\Support\Facades\Session;
 
 class SkillAssessmentQuestionCls
 {
     protected $QuestionRep;
+
     protected $OptionRep;
+
     protected $SectionRep;
 
     public function __construct(
@@ -115,6 +117,7 @@ class SkillAssessmentQuestionCls
                     Session::flash('success', 'Skill assessment question updated successfully!');
                 } else {
                     Session::flash('error', 'Skill assessment question not found!');
+
                     return redirect()->route('manageskillassessmentquestions');
                 }
             }
@@ -122,7 +125,7 @@ class SkillAssessmentQuestionCls
             // Handle options if question type requires them
             if (in_array($data['question_type'], ['radio', 'multi_select'])) {
                 $options = $request->input('options', []);
-                if (!empty($options)) {
+                if (! empty($options)) {
                     // Get the correct answer index for radio type
                     $correctAnswerIndex = null;
                     if ($data['question_type'] === 'radio') {
@@ -142,9 +145,11 @@ class SkillAssessmentQuestionCls
                     $redirectParams['exam_template_id'] = $section->skill_assessment_exam_template_id;
                 }
             }
+
             return redirect()->route('manageskillassessmentquestions', $redirectParams);
         } catch (Exception $e) {
-            Session::flash('error', 'Something went wrong: ' . $e->getMessage());
+            Session::flash('error', 'Something went wrong: '.$e->getMessage());
+
             return redirect()->back()->withInput();
         }
     }
@@ -177,7 +182,8 @@ class SkillAssessmentQuestionCls
 
             return redirect()->route('manageskillassessmentquestions', $redirectParams);
         } catch (Exception $e) {
-            Session::flash('error', 'Cannot delete question: ' . $e->getMessage());
+            Session::flash('error', 'Cannot delete question: '.$e->getMessage());
+
             return redirect()->back();
         }
     }
@@ -189,6 +195,7 @@ class SkillAssessmentQuestionCls
     {
         try {
             $result = $this->QuestionRep->ChangeStatus($id, $status);
+
             return $result ? 1 : 0;
         } catch (Exception $e) {
             return 0;
@@ -240,7 +247,7 @@ class SkillAssessmentQuestionCls
             $questions = $this->QuestionRep->GetQuestionsBySection($sectionId);
             $section = $this->SectionRep->GetSection($sectionId);
 
-            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet;
             $sheet = $spreadsheet->getActiveSheet();
             $sheet->setTitle('Questions');
 
@@ -280,7 +287,7 @@ class SkillAssessmentQuestionCls
                     $enParts = [];
                     $frParts = [];
                     foreach ($question->options as $option) {
-                        $enPart = $option->getRawOriginal('option_text') . ':' . $option->weightage;
+                        $enPart = $option->getRawOriginal('option_text').':'.$option->weightage;
                         if ($option->is_correct) {
                             $enPart .= ':correct';
                         }
@@ -291,16 +298,16 @@ class SkillAssessmentQuestionCls
                     $optionsFrStr = implode('|', $frParts);
                 }
 
-                $sheet->setCellValue('A' . $row, $question->question_type);
-                $sheet->setCellValue('B' . $row, $question->getRawOriginal('question_text'));
-                $sheet->setCellValue('C' . $row, $question->question_text_fr ?? '');
-                $sheet->setCellValue('D' . $row, $question->getRawOriginal('helper_text') ?? '');
-                $sheet->setCellValue('E' . $row, $question->helper_text_fr ?? '');
-                $sheet->setCellValue('F' . $row, $question->order);
-                $sheet->setCellValue('G' . $row, $question->is_required ? 'Yes' : 'No');
-                $sheet->setCellValue('H' . $row, $question->is_active ? 'Active' : 'Inactive');
-                $sheet->setCellValue('I' . $row, $optionsEnStr);
-                $sheet->setCellValue('J' . $row, $optionsFrStr);
+                $sheet->setCellValue('A'.$row, sanitizeSpreadsheetCell($question->question_type));
+                $sheet->setCellValue('B'.$row, sanitizeSpreadsheetCell($question->getRawOriginal('question_text')));
+                $sheet->setCellValue('C'.$row, sanitizeSpreadsheetCell($question->question_text_fr ?? ''));
+                $sheet->setCellValue('D'.$row, sanitizeSpreadsheetCell($question->getRawOriginal('helper_text') ?? ''));
+                $sheet->setCellValue('E'.$row, sanitizeSpreadsheetCell($question->helper_text_fr ?? ''));
+                $sheet->setCellValue('F'.$row, $question->order);
+                $sheet->setCellValue('G'.$row, $question->is_required ? 'Yes' : 'No');
+                $sheet->setCellValue('H'.$row, $question->is_active ? 'Active' : 'Inactive');
+                $sheet->setCellValue('I'.$row, sanitizeSpreadsheetCell($optionsEnStr));
+                $sheet->setCellValue('J'.$row, sanitizeSpreadsheetCell($optionsFrStr));
                 $row++;
             }
 
@@ -309,7 +316,7 @@ class SkillAssessmentQuestionCls
                 $sheet->getColumnDimension($col)->setAutoSize(true);
             }
 
-            $filename = "skill_assessment_questions_" . str_replace(' ', '_', $section->getRawOriginal('title')) . "_" . date('Y-m-d_H-i-s') . ".xlsx";
+            $filename = 'skill_assessment_questions_'.str_replace(' ', '_', $section->getRawOriginal('title')).'_'.date('Y-m-d_H-i-s').'.xlsx';
 
             $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
 
@@ -320,7 +327,8 @@ class SkillAssessmentQuestionCls
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ])->deleteFileAfterSend(true);
         } catch (Exception $e) {
-            Session::flash('error', 'Export failed: ' . $e->getMessage());
+            Session::flash('error', 'Export failed: '.$e->getMessage());
+
             return redirect()->back();
         }
     }
@@ -335,9 +343,11 @@ class SkillAssessmentQuestionCls
             $file = $request->file('file');
             $filePath = $file->getRealPath();
 
-            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($filePath);
+            $reader = \PhpOffice\PhpSpreadsheet\IOFactory::createReaderForFile($filePath);
+            $reader->setReadDataOnly(true);
+            $spreadsheet = $reader->load($filePath);
             $sheet = $spreadsheet->getActiveSheet();
-            $rows = $sheet->toArray(null, true, true, true);
+            $rows = array_slice($sheet->toArray(null, true, true, true), 0, 5001, true);
 
             $importedCount = 0;
             $errors = [];
@@ -347,6 +357,7 @@ class SkillAssessmentQuestionCls
                 // Skip header row
                 if ($isFirstRow) {
                     $isFirstRow = false;
+
                     continue;
                 }
 
@@ -374,7 +385,7 @@ class SkillAssessmentQuestionCls
                     $question = $this->QuestionRep->StoreQuestion($data);
 
                     // Handle options if provided (column I = EN, column J = FR)
-                    if (!empty($row['I']) && in_array($data['question_type'], ['radio', 'multi_select'])) {
+                    if (! empty($row['I']) && in_array($data['question_type'], ['radio', 'multi_select'])) {
                         $optionsEnStr = trim($row['I']);
                         $optionsFrStr = trim($row['J'] ?? '');
                         $enParts = explode('|', $optionsEnStr);
@@ -389,7 +400,7 @@ class SkillAssessmentQuestionCls
                             $weightage = floatval($parts[1] ?? 0);
                             $isCorrect = isset($parts[2]) && strtolower(trim($parts[2])) === 'correct';
 
-                            if (!empty($optionText)) {
+                            if (! empty($optionText)) {
                                 $options[$index] = [
                                     'option_text' => $optionText,
                                     'option_text_fr' => trim($frParts[$index] ?? ''),
@@ -403,14 +414,14 @@ class SkillAssessmentQuestionCls
                             }
                         }
 
-                        if (!empty($options)) {
+                        if (! empty($options)) {
                             $this->OptionRep->StoreOptionsForQuestion($question->id, $options, $correctAnswerIndex, $data['question_type']);
                         }
                     }
 
                     $importedCount++;
                 } catch (Exception $e) {
-                    $errors[] = "Row " . $rowIndex . ": " . $e->getMessage();
+                    $errors[] = 'Row '.$rowIndex.': '.$e->getMessage();
                 }
             }
 
@@ -418,13 +429,14 @@ class SkillAssessmentQuestionCls
                 Session::flash('success', "Successfully imported {$importedCount} questions!");
             }
 
-            if (!empty($errors)) {
-                Session::flash('warning', 'Some rows had errors: ' . implode('; ', array_slice($errors, 0, 3)));
+            if (! empty($errors)) {
+                Session::flash('warning', 'Some rows had errors: '.implode('; ', array_slice($errors, 0, 3)));
             }
 
             return redirect()->route('manageskillassessmentquestions', ['section_id' => $sectionId]);
         } catch (Exception $e) {
-            Session::flash('error', 'Import failed: ' . $e->getMessage());
+            Session::flash('error', 'Import failed: '.$e->getMessage());
+
             return redirect()->back();
         }
     }
@@ -435,7 +447,7 @@ class SkillAssessmentQuestionCls
     public function DownloadExample()
     {
         try {
-            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet;
             $sheet = $spreadsheet->getActiveSheet();
             $sheet->setTitle('Example Questions');
 
@@ -443,7 +455,7 @@ class SkillAssessmentQuestionCls
             $headers = ['Question Type', 'Question Text (EN)', 'Question Text (FR)', 'Helper Text (EN)', 'Helper Text (FR)', 'Order', 'Required', 'Status', 'Options (EN)', 'Options (FR)'];
             $col = 'A';
             foreach ($headers as $header) {
-                $sheet->setCellValue($col . '1', $header);
+                $sheet->setCellValue($col.'1', $header);
                 $col++;
             }
 
@@ -494,7 +506,7 @@ class SkillAssessmentQuestionCls
                 $sheet->getColumnDimension($c)->setAutoSize(true);
             }
 
-            $filename = "skill_assessment_questions_example.xlsx";
+            $filename = 'skill_assessment_questions_example.xlsx';
             $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
 
             $temp = tempnam(sys_get_temp_dir(), 'example');
@@ -504,7 +516,8 @@ class SkillAssessmentQuestionCls
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ])->deleteFileAfterSend(true);
         } catch (Exception $e) {
-            Session::flash('error', 'Download failed: ' . $e->getMessage());
+            Session::flash('error', 'Download failed: '.$e->getMessage());
+
             return redirect()->back();
         }
     }
@@ -524,9 +537,11 @@ class SkillAssessmentQuestionCls
             }
 
             Session::flash('success', "Successfully deleted {$deletedCount} questions!");
+
             return redirect()->route('manageskillassessmentquestions', ['section_id' => $sectionId]);
         } catch (Exception $e) {
-            Session::flash('error', 'Delete failed: ' . $e->getMessage());
+            Session::flash('error', 'Delete failed: '.$e->getMessage());
+
             return redirect()->back();
         }
     }

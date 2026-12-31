@@ -547,7 +547,7 @@ class QuotaService
             ];
         }
 
-        $globalLimit = (int) config('pricing.launch_safeguard.' . ($isAnalysis ? 'global_daily_analyses' : 'global_daily_questions'), 0);
+        $globalLimit = (int) config('pricing.launch_safeguard.'.($isAnalysis ? 'global_daily_analyses' : 'global_daily_questions'), 0);
         if ($globalLimit > 0 && (int) $globalCounter->{$usedCol} >= $globalLimit) {
             return [
                 'allowed' => false,
@@ -569,8 +569,8 @@ class QuotaService
         );
         $totalCounter = LaunchUsageCounter::where('id', $totalCounter->id)->lockForUpdate()->first();
 
-        $userDailyLimit = (int) config('pricing.launch_safeguard.' . ($isAnalysis ? 'per_user_daily_analyses' : 'per_user_daily_questions'), 0);
-        $userTotalLimit = (int) config('pricing.launch_safeguard.' . ($isAnalysis ? 'per_user_total_analyses' : 'per_user_total_questions'), 0);
+        $userDailyLimit = (int) config('pricing.launch_safeguard.'.($isAnalysis ? 'per_user_daily_analyses' : 'per_user_daily_questions'), 0);
+        $userTotalLimit = (int) config('pricing.launch_safeguard.'.($isAnalysis ? 'per_user_total_analyses' : 'per_user_total_questions'), 0);
 
         if (
             ($userDailyLimit > 0 && (int) $dailyCounter->{$usedCol} >= $userDailyLimit)
@@ -664,4 +664,3 @@ class QuotaService
         ];
     }
 }
-

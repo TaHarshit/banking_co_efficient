@@ -13,18 +13,22 @@ class NotificationsController extends Controller
 
     public function __construct(NotificationsCls $NotificationCls)
     {
-        $this->NotificationCls = $NotificationCls;        
+        $this->NotificationCls = $NotificationCls;
     }
 
-    public function StoreNotification(Request $request){
-        $postData 	= General::stripRequest($request->all());
+    public function StoreNotification(Request $request)
+    {
+        $postData = General::stripRequest($request->all());
         $data = $this->NotificationCls->StoreNotification($postData);
+
         return get_response($request, $data);
     }
 
-    public function GetNotifications(Request $request){
-        $postData   = General::stripRequest($request->all());
+    public function GetNotifications(Request $request)
+    {
+        $postData = General::stripRequest($request->all());
         $data = $this->NotificationCls->GetNotifications();
+
         return get_response($request, $data);
     }
 }

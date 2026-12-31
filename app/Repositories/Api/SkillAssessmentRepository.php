@@ -2,10 +2,10 @@
 
 namespace App\Repositories\Api;
 
-use App\Models\SkillAssessmentExamTemplate;
-use App\Models\SkillAssessmentSection;
 use App\Models\SkillAssessmentExam;
 use App\Models\SkillAssessmentExamAnswer;
+use App\Models\SkillAssessmentExamTemplate;
+use App\Models\SkillAssessmentSection;
 use App\Repositories\BaseRepository;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -26,7 +26,7 @@ class SkillAssessmentRepository extends BaseRepository
     public function getActiveExamTemplates(?int $businessId = null): Collection
     {
         return SkillAssessmentExamTemplate::where('is_active', true)
-            ->where(function($query) use ($businessId) {
+            ->where(function ($query) use ($businessId) {
                 $query->whereNull('business_id');
                 if ($businessId) {
                     $query->orWhere('business_id', $businessId);
@@ -41,13 +41,19 @@ class SkillAssessmentRepository extends BaseRepository
      */
     public function getActiveSectionsWithQuestionsForTemplate(int $examTemplateId, ?int $businessId = null): Collection
     {
-        // First get the template to check ownership
+        // First get the template and verify tenant visibility
         $template = SkillAssessmentExamTemplate::where('id', $examTemplateId)
             ->where('is_active', true)
+            ->where(function ($query) use ($businessId) {
+                $query->whereNull('business_id');
+                if ($businessId) {
+                    $query->orWhere('business_id', $businessId);
+                }
+            })
             ->first();
 
-        if (!$template) {
-            return new \Illuminate\Database\Eloquent\Collection();
+        if (! $template) {
+            return new \Illuminate\Database\Eloquent\Collection;
         }
 
         // Define the target business ID based on the template's ownership

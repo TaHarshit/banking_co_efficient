@@ -3,7 +3,6 @@
 namespace Tests\Feature\Coaching;
 
 use App\Models\Coach;
-use App\Models\CoachAvailability;
 use App\Models\CoachingHoliday;
 use App\Models\CoachingSession;
 use App\Models\CoachLeave;
@@ -69,7 +68,7 @@ class CoachingCalendarServiceTest extends TestCase
             'is_paid' => true,
             'price_chf' => 150,
             'capacity' => 1,
-            'starts_at' => Carbon::parse($monday->toDateString() . ' 10:00', 'Europe/Zurich')->utc(),
+            'starts_at' => Carbon::parse($monday->toDateString().' 10:00', 'Europe/Zurich')->utc(),
             'duration_minutes' => 60,
             'status' => 'published',
         ]);
@@ -88,4 +87,3 @@ class CoachingCalendarServiceTest extends TestCase
         $this->assertCount(0, $service->getAvailableSlotsForDate($coach, $monday));
     }
 }
-

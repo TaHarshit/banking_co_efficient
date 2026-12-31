@@ -17,7 +17,7 @@ class TotpMfaTest extends TestCase
 
     public function test_totp_service_generates_and_verifies_codes(): void
     {
-        $totp = new TotpService();
+        $totp = new TotpService;
         $secret = $totp->generateSecret();
 
         $this->assertSame(32, strlen($secret));
@@ -32,7 +32,7 @@ class TotpMfaTest extends TestCase
 
     public function test_super_admin_must_setup_and_verify_totp_mfa(): void
     {
-        $totp = new TotpService();
+        $totp = new TotpService;
         $admin = User::factory()->create([
             'user_type' => '1',
             'status' => 'active',
@@ -79,7 +79,7 @@ class TotpMfaTest extends TestCase
 
     public function test_bank_admin_must_setup_totp_mfa(): void
     {
-        $totp = new TotpService();
+        $totp = new TotpService;
         $business = Business::create([
             'name' => 'MFA Bank',
             'email' => 'mfabank@example.com',
@@ -109,7 +109,7 @@ class TotpMfaTest extends TestCase
 
     public function test_bank_manager_must_setup_and_verify_totp_mfa(): void
     {
-        $totp = new TotpService();
+        $totp = new TotpService;
         $business = Business::create([
             'name' => 'Manager MFA Bank',
             'email' => 'mgrbank@example.com',
@@ -159,7 +159,7 @@ class TotpMfaTest extends TestCase
     public function test_email_otp_backup_verifies_user_when_authenticator_is_unavailable(): void
     {
         Mail::fake();
-        $totp = new TotpService();
+        $totp = new TotpService;
         $secret = $totp->generateSecret();
 
         $admin = User::factory()->create([
@@ -197,7 +197,7 @@ class TotpMfaTest extends TestCase
     public function test_user_can_reset_mfa_via_email_otp_and_admin_can_reset_mfa(): void
     {
         Mail::fake();
-        $totp = new TotpService();
+        $totp = new TotpService;
         $secret = $totp->generateSecret();
 
         $admin = User::factory()->create([
@@ -315,4 +315,3 @@ class TotpMfaTest extends TestCase
         $this->assertNull(session('mfa_verified_admin'));
     }
 }
-

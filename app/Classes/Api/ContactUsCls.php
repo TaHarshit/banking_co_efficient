@@ -2,11 +2,11 @@
 
 namespace App\Classes\Api;
 
+use App\General\General;
+use App\Mail\ContactUsNotification;
 use App\Models\ContactUs;
 use Exception;
-use App\General\General;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\ContactUsNotification;
 
 class ContactUsCls
 {
@@ -25,7 +25,7 @@ class ContactUsCls
                 return General::setResponse('VALIDATION_ERROR', 'Email is required');
             }
 
-            if (!filter_var($postData['email'], FILTER_VALIDATE_EMAIL)) {
+            if (! filter_var($postData['email'], FILTER_VALIDATE_EMAIL)) {
                 return General::setResponse('VALIDATION_ERROR', 'Invalid email format');
             }
 
@@ -40,18 +40,18 @@ class ContactUsCls
             // Resolve business_id from multiple possible sources (explicit param, header, or authenticated user)
             $businessId = null;
 
-            if (!empty($postData['business_id'])) {
+            if (! empty($postData['business_id'])) {
                 $businessId = (int) $postData['business_id'];
-            } elseif (!empty($postData['company_id'])) {
+            } elseif (! empty($postData['company_id'])) {
                 $businessId = (int) $postData['company_id'];
             }
 
-            if (!$businessId) {
+            if (! $businessId) {
                 $businessCode = request()->header('business_code')
                     ?? request()->header('business-code')
                     ?? ($postData['business_code'] ?? null);
 
-                if (!empty($businessCode)) {
+                if (! empty($businessCode)) {
                     $foundByCode = \App\Models\Business::where('business_code', $businessCode)->first();
                     if ($foundByCode) {
                         $businessId = $foundByCode->id;
@@ -59,15 +59,15 @@ class ContactUsCls
                 }
             }
 
-            if (!$businessId && auth()->check()) {
+            if (! $businessId && auth()->check()) {
                 $businessId = auth()->user()->business_id ?? null;
             }
 
             // Validate business if provided
             $business = null;
-            if (!empty($businessId)) {
+            if (! empty($businessId)) {
                 $business = \App\Models\Business::find($businessId);
-                if (!$business) {
+                if (! $business) {
                     return General::setResponse('VALIDATION_ERROR', 'Invalid bank or business ID');
                 }
             }
@@ -96,14 +96,14 @@ class ContactUsCls
                 Mail::to($centralSupportEmail)->send(new ContactUsNotification($notificationData));
             } catch (Exception $mailException) {
                 // Log the error but don't fail the request since the contact is already saved
-                \Illuminate\Support\Facades\Log::error('Failed to send contact us email: ' . $mailException->getMessage());
+                \Illuminate\Support\Facades\Log::error('Failed to send contact us email: '.$mailException->getMessage());
             }
 
             $data = General::setResponse('SUCCESS', 'Your message has been submitted successfully. We will get back to you soon.');
+
             return $data;
         } catch (Exception $e) {
             return General::setResponse('OTHER_ERROR', 'Something went wrong. Please try again later.');
         }
     }
 }
-

@@ -21,4 +21,3 @@ class CoachingHoliday extends Model
         ];
     }
 }
-

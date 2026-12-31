@@ -95,14 +95,17 @@ class SkillAssessmentSectionRepository extends BaseRepository
             if ($section) {
                 logAdminActivity('Exam', 'Add Section', $section->id, "Added new exam section: {$sectionData['title']}", $sectionData);
             }
+
             return $section;
         } else {
             $section = $this->model->find($id);
             if ($section) {
                 $section->update($sectionData);
                 logAdminActivity('Exam', 'Update Section', $id, "Updated exam section: {$sectionData['title']}", $sectionData);
+
                 return $section;
             }
+
             return null;
         }
     }
@@ -117,8 +120,10 @@ class SkillAssessmentSectionRepository extends BaseRepository
             $title = $section->title;
             $section->delete();
             logAdminActivity('Exam', 'Delete Section', $id, "Deleted exam section: $title");
+
             return true;
         }
+
         return false;
     }
 
@@ -130,6 +135,7 @@ class SkillAssessmentSectionRepository extends BaseRepository
         foreach ($orderedIds as $index => $id) {
             $this->model->where('id', $id)->update(['order' => $index + 1]);
         }
+
         return true;
     }
 
@@ -143,8 +149,10 @@ class SkillAssessmentSectionRepository extends BaseRepository
             $section->update(['is_active' => $status]);
             $statusText = $status ? 'Active' : 'Inactive';
             logAdminActivity('Exam', 'Status Change Section', $id, "Changed exam section status to: $statusText");
+
             return true;
         }
+
         return false;
     }
 
@@ -154,6 +162,7 @@ class SkillAssessmentSectionRepository extends BaseRepository
     public function GetNextOrder()
     {
         $maxOrder = $this->model->max('order');
+
         return $maxOrder ? $maxOrder + 1 : 1;
     }
 }

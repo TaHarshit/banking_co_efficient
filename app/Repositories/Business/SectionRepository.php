@@ -45,6 +45,7 @@ class SectionRepository
     public function GetNextOrder($businessId)
     {
         $maxOrder = Section::where('business_id', $businessId)->max('order');
+
         return ($maxOrder ?? 0) + 1;
     }
 
@@ -58,8 +59,10 @@ class SectionRepository
                 ->where('business_id', $data['business_id'])
                 ->firstOrFail();
             $section->update($data);
+
             return $section;
         }
+
         return Section::create($data);
     }
 
@@ -83,6 +86,7 @@ class SectionRepository
                 ->where('business_id', $businessId)
                 ->update(['order' => $order + 1]);
         }
+
         return true;
     }
 

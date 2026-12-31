@@ -16,8 +16,11 @@ class NegotiationStyleConsentTest extends TestCase
     use RefreshDatabase;
 
     protected Section $generalSection;
+
     protected Section $styleSection;
+
     protected Question $generalQuestion;
+
     protected Question $styleQuestion;
 
     protected function setUp(): void
@@ -64,8 +67,8 @@ class NegotiationStyleConsentTest extends TestCase
         $suffix = uniqid();
 
         return User::create(array_merge([
-            'name' => 'Test User ' . $suffix,
-            'username' => 'user_' . $suffix,
+            'name' => 'Test User '.$suffix,
+            'username' => 'user_'.$suffix,
             'email' => "user_{$suffix}@example.com",
             'password' => bcrypt('password'),
             'status' => 'active',
@@ -198,4 +201,3 @@ class NegotiationStyleConsentTest extends TestCase
         $this->assertNotNull($legacyUser->fresh()->ai_profile_consent_withdrawn_at);
     }
 }
-

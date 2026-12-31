@@ -55,12 +55,15 @@
             <ul class="d-flex align-items-center">
                 @if (session()->has('admin_impersonate_id'))
                     <li class="nav-item pe-3">
-                        <a href="{{ route('business.leave_impersonate') }}"
-                            class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1 shadow-sm fw-semibold"
-                            title="{{ __('messages.back_to_super_admin') }}">
-                            <i class="bi bi-box-arrow-left"></i>
-                            <span class="d-none d-sm-inline">{{ __('messages.back_to_super_admin') }}</span>
-                        </a>
+                        <form method="POST" action="{{ route('business.leave_impersonate') }}" class="m-0">
+                            @csrf
+                            <button type="submit"
+                                class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1 shadow-sm fw-semibold"
+                                title="{{ __('messages.back_to_super_admin') }}">
+                                <i class="bi bi-box-arrow-left"></i>
+                                <span class="d-none d-sm-inline">{{ __('messages.back_to_super_admin') }}</span>
+                            </button>
+                        </form>
                     </li>
                 @endif
                 <!-- Language Switcher -->
@@ -149,20 +152,26 @@
                         </li>
                         @if (session()->has('admin_impersonate_id'))
                             <li>
-                                <a class="dropdown-item d-flex align-items-center text-danger fw-semibold" href="{{ route('business.leave_impersonate') }}">
-                                    <i class="bi bi-box-arrow-left"></i>
-                                    <span>{{ __('messages.back_to_super_admin') }}</span>
-                                </a>
+                                <form method="POST" action="{{ route('business.leave_impersonate') }}" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="dropdown-item d-flex align-items-center text-danger fw-semibold">
+                                        <i class="bi bi-box-arrow-left"></i>
+                                        <span>{{ __('messages.back_to_super_admin') }}</span>
+                                    </button>
+                                </form>
                             </li>
                             <li>
                                 <hr class="dropdown-divider">
                             </li>
                         @endif
                         <li>
-                            <a class="dropdown-item d-flex align-items-center" href="{{ route('business.logout') }}">
-                                <i class="bi bi-box-arrow-right"></i>
-                                <span>{{ __('messages.sign_out') }}</span>
-                            </a>
+                            <form method="POST" action="{{ route('business.logout') }}" class="m-0">
+                                @csrf
+                                <button type="submit" class="dropdown-item d-flex align-items-center">
+                                    <i class="bi bi-box-arrow-right"></i>
+                                    <span>{{ __('messages.sign_out') }}</span>
+                                </button>
+                            </form>
                         </li>
                     </ul>
                 </li>

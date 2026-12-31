@@ -139,9 +139,14 @@ class GeneratePlanJob implements ShouldQueue
                     'endpoint' => $endpoint,
                 ]);
 
-                $response = Http::timeout(900)->withHeaders([
+                $headers = [
                     'Accept-Language' => $this->locale,
-                ])->withOptions([
+                ];
+                if ($secret = config('services.pdf_service.secret')) {
+                    $headers['X-Service-Token'] = $secret;
+                }
+
+                $response = Http::timeout(900)->withHeaders($headers)->withOptions([
                     'curl' => [
                         CURLOPT_TIMEOUT => 900,
                         CURLOPT_CONNECTTIMEOUT => 60,
@@ -340,7 +345,7 @@ class GeneratePlanJob implements ShouldQueue
                 $aiJob
             );
         } catch (\Exception $refEx) {
-            Log::warning('[GeneratePlanJob] Failed to refund quota on failure: ' . $refEx->getMessage());
+            Log::warning('[GeneratePlanJob] Failed to refund quota on failure: '.$refEx->getMessage());
         }
 
         $caseLabel = $alias ? "for case \"{$alias}\"" : '';
@@ -376,7 +381,7 @@ class GeneratePlanJob implements ShouldQueue
                     $aiJob
                 );
             } catch (\Exception $refEx) {
-                Log::warning('[GeneratePlanJob] Failed to refund quota on hard failure: ' . $refEx->getMessage());
+                Log::warning('[GeneratePlanJob] Failed to refund quota on hard failure: '.$refEx->getMessage());
             }
         }
     }

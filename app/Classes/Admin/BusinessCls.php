@@ -2,16 +2,15 @@
 
 namespace App\Classes\Admin;
 
-use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Log;
-use App\Repositories\Admin\BusinessRepository;
 use App\Mail\DailyMail;
+use App\Repositories\Admin\BusinessRepository;
 use Exception;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Session;
 
 class BusinessCls
 {
-
     protected $BusinessRep;
 
     public function __construct(BusinessRepository $BusinessRep)
@@ -43,6 +42,7 @@ class BusinessCls
             $this->BusinessRep->DeleteBusiness($id);
             Session::flash('message', 'Business deleted successfully');
             Session::flash('icon', 'success');
+
             return redirect()->route('managebusinesses');
         } catch (Exception $e) {
             return response()->view('error.500', ['message' => $e->getMessage()], 500);
@@ -65,6 +65,7 @@ class BusinessCls
             $message = ($id > 0) ? 'Business updated successfully' : 'Business added successfully';
             Session::flash('message', $message);
             Session::flash('icon', 'success');
+
             return redirect()->route('managebusinesses');
         } catch (Exception $e) {
             return response()->view('error.500', ['message' => $e->getMessage()], 500);
@@ -87,7 +88,7 @@ class BusinessCls
             // Send email
             Mail::to($business->email)->send(
                 new DailyMail(
-                    'Welcome to ' . config('app.name') . ' - Setup Your Account',
+                    'Welcome to '.config('app.name').' - Setup Your Account',
                     'emails.business-invitation',
                     $data
                 )
@@ -96,7 +97,8 @@ class BusinessCls
             return true;
         } catch (Exception $e) {
             // Log error but don't fail the business creation
-            Log::error('Failed to send business invitation email: ' . $e->getMessage());
+            Log::error('Failed to send business invitation email: '.$e->getMessage());
+
             return false;
         }
     }
@@ -115,16 +117,18 @@ class BusinessCls
         try {
             $business = $this->BusinessRep->GetBusiness($id);
 
-            if (!$business) {
+            if (! $business) {
                 Session::flash('message', 'Business not found');
                 Session::flash('icon', 'error');
+
                 return redirect()->route('managebusinesses');
             }
 
             // Check if password is already set
-            if (!empty($business->password)) {
+            if (! empty($business->password)) {
                 Session::flash('message', 'Business has already set up their password');
                 Session::flash('icon', 'warning');
+
                 return redirect()->route('managebusinesses');
             }
 
@@ -133,6 +137,7 @@ class BusinessCls
 
             Session::flash('message', 'Invitation email resent successfully');
             Session::flash('icon', 'success');
+
             return redirect()->route('managebusinesses');
         } catch (Exception $e) {
             return response()->view('error.500', ['message' => $e->getMessage()], 500);

@@ -25,36 +25,36 @@ class DeleteClientApiTest extends TestCase
     public function it_can_delete_a_client_and_its_cases_by_numeric_id()
     {
         $client = Client::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLI-2026-DEL1',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLI-2026-DEL1',
             'client_alias' => 'Test Delete Client 1',
-            'notes'        => 'Temporary test client',
+            'notes' => 'Temporary test client',
         ]);
 
         $case1 = ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLI-2026-DEL1',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLI-2026-DEL1',
             'client_alias' => 'Test Delete Client 1',
             'case_reference' => 'REF-DEL-1',
         ]);
 
         $case2 = ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLI-2026-DEL1',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLI-2026-DEL1',
             'client_alias' => 'Test Delete Client 1',
             'case_reference' => 'REF-DEL-2',
         ]);
 
         $job = AiJob::create([
-            'user_id'  => $this->user->id,
-            'case_id'  => $case1->id,
+            'user_id' => $this->user->id,
+            'case_id' => $case1->id,
             'job_type' => 'analyze_case',
-            'status'   => 'pending',
+            'status' => 'pending',
         ]);
 
         $response = $this->actingAs($this->user, 'api')
             ->deleteJson("/api/clients/{$client->id}", [], [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -73,20 +73,20 @@ class DeleteClientApiTest extends TestCase
     public function it_can_delete_a_client_and_its_cases_by_string_client_id()
     {
         $client = Client::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLI-STRING-99',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLI-STRING-99',
             'client_alias' => 'String Client',
         ]);
 
         $case = ClientCase::create([
-            'user_id'      => $this->user->id,
-            'client_id'    => 'CLI-STRING-99',
+            'user_id' => $this->user->id,
+            'client_id' => 'CLI-STRING-99',
             'client_alias' => 'String Client',
         ]);
 
         $response = $this->actingAs($this->user, 'api')
-            ->postJson("/api/delete-client/CLI-STRING-99", [], [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+            ->postJson('/api/delete-client/CLI-STRING-99', [], [
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 
@@ -105,20 +105,20 @@ class DeleteClientApiTest extends TestCase
         $otherUser = User::factory()->create();
 
         $client = Client::create([
-            'user_id'      => $otherUser->id,
-            'client_id'    => 'CLI-OTHER-USER',
+            'user_id' => $otherUser->id,
+            'client_id' => 'CLI-OTHER-USER',
             'client_alias' => 'Other Client',
         ]);
 
         $case = ClientCase::create([
-            'user_id'      => $otherUser->id,
-            'client_id'    => 'CLI-OTHER-USER',
+            'user_id' => $otherUser->id,
+            'client_id' => 'CLI-OTHER-USER',
             'client_alias' => 'Other Client',
         ]);
 
         $response = $this->actingAs($this->user, 'api')
             ->deleteJson("/api/clients/{$client->id}", [], [
-                'api-key'  => 'BANKING-CO-EFFICIENT',
+                'api-key' => 'BANKING-CO-EFFICIENT',
                 'platform' => 'WEB',
             ]);
 

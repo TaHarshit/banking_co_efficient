@@ -3,7 +3,6 @@
 namespace App\Repositories\Business;
 
 use App\Models\Employee;
-use Illuminate\Support\Facades\Storage;
 
 class EmployeeRepository
 {
@@ -33,6 +32,7 @@ class EmployeeRepository
     public function Store($data)
     {
         $data['email'] = strtolower($data['email']);
+
         return Employee::create($data);
     }
 
@@ -45,8 +45,10 @@ class EmployeeRepository
         if ($employee) {
             $data['email'] = strtolower($data['email']);
             $employee->update($data);
+
             return $employee;
         }
+
         return null;
     }
 
@@ -71,6 +73,7 @@ class EmployeeRepository
 
             return $employee->delete();
         }
+
         return false;
     }
 
@@ -88,6 +91,7 @@ class EmployeeRepository
 
             if (empty($email) || empty($name)) {
                 $skipped++;
+
                 continue;
             }
 
@@ -98,6 +102,7 @@ class EmployeeRepository
 
             if ($exists) {
                 $skipped++;
+
                 continue;
             }
 

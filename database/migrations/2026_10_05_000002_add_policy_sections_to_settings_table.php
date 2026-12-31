@@ -13,10 +13,10 @@ return new class extends Migration
     {
         if (Schema::hasTable('settings')) {
             Schema::table('settings', function (Blueprint $table) {
-                if (!Schema::hasColumn('settings', 'business_policies_message')) {
+                if (! Schema::hasColumn('settings', 'business_policies_message')) {
                     $table->text('business_policies_message')->nullable()->after('feedback_form_link_fr');
                 }
-                if (!Schema::hasColumn('settings', 'policy_sections')) {
+                if (! Schema::hasColumn('settings', 'policy_sections')) {
                     $table->json('policy_sections')->nullable()->after('business_policies_message');
                 }
             });

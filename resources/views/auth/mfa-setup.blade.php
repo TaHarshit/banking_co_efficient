@@ -87,7 +87,10 @@
                                     </form>
 
                                     <div class="text-center mt-3">
-                                        <a href="{{ $logoutRoute }}" class="small text-muted">{{ __('messages.logout') ?? 'Logout' }}</a>
+                                        <form method="POST" action="{{ $logoutRoute }}" class="d-inline">
+                                            @csrf
+                                            <button type="submit" class="btn btn-link btn-sm text-muted p-0">{{ __('messages.logout') ?? 'Logout' }}</button>
+                                        </form>
                                     </div>
                                 </div>
                             </div>
@@ -97,7 +100,7 @@
             </section>
         </div>
     </main>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="{{ url('assets/vendor/qrcodejs/qrcode.min.js') }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             new QRCode(document.getElementById('qrcode'), {

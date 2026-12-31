@@ -25,7 +25,7 @@ class EnsureBankAdmin
             if ($request->expectsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => false,
-                    'message' => __('messages.access_restricted_admin_only') ?? 'Access restricted to Bank Administrators.'
+                    'message' => __('messages.access_restricted_admin_only') ?? 'Access restricted to Bank Administrators.',
                 ], 403);
             }
 

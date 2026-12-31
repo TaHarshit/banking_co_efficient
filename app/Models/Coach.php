@@ -63,4 +63,3 @@ class Coach extends Model
         return $this->hasMany(CoachingBooking::class);
     }
 }
-

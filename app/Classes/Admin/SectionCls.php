@@ -2,14 +2,15 @@
 
 namespace App\Classes\Admin;
 
-use Illuminate\Support\Facades\Session;
-use App\Repositories\Admin\SectionRepository;
 use App\Repositories\Admin\QuestionRepository;
+use App\Repositories\Admin\SectionRepository;
 use Exception;
+use Illuminate\Support\Facades\Session;
 
 class SectionCls
 {
     protected $SectionRep;
+
     protected $QuestionRep;
 
     public function __construct(SectionRepository $SectionRep, QuestionRepository $QuestionRep)
@@ -96,6 +97,7 @@ class SectionCls
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->back()->withInput();
         }
     }
@@ -115,6 +117,7 @@ class SectionCls
         } catch (Exception $e) {
             Session::flash('message', __('messages.something_went_wrong'));
             Session::flash('icon', 'danger');
+
             return redirect()->route('managesections');
         }
     }
@@ -138,6 +141,7 @@ class SectionCls
     {
         try {
             $this->SectionRep->ChangeStatus($id, $status);
+
             return 1;
         } catch (Exception $e) {
             return 0;

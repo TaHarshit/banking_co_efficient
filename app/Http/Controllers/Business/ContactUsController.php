@@ -20,6 +20,7 @@ class ContactUsController extends Controller
     public function Index()
     {
         $data = $this->ContactUsRep->GetContacts();
+
         return view('business.contacts.manage', ['data' => $data, 'page_name' => __('messages.contact_negomaster')]);
     }
 
@@ -58,7 +59,7 @@ class ContactUsController extends Controller
                 ])
             );
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to send bank contact email to NegoMaster: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Failed to send bank contact email to NegoMaster: '.$e->getMessage());
         }
 
         logBusinessActivity('Contact Us', 'Send', $contact->id, "Sent message to NegoMaster: {$contact->subject}", null, $business->id);
@@ -72,9 +73,10 @@ class ContactUsController extends Controller
     public function ViewContact($id)
     {
         $data = $this->ContactUsRep->GetContact($id);
-        if (!$data) {
+        if (! $data) {
             return redirect()->route('business.contacts')->with('error', 'Contact request not found.');
         }
+
         return view('business.contacts.view', ['data' => $data, 'page_name' => 'View Contact Request']);
     }
 
@@ -93,11 +95,11 @@ class ContactUsController extends Controller
 
         $contact = $this->ContactUsRep->GetContact($id);
         $businessId = \Illuminate\Support\Facades\Auth::guard('business')->id();
-        logBusinessActivity('Contact Us', 'Reply', $id, "Replied to contact request from: " . ($contact ? "{$contact->name} ({$contact->email})" : "ID: $id"), ['subject' => $contact->subject ?? '', 'reply' => $request->reply], $businessId);
+        logBusinessActivity('Contact Us', 'Reply', $id, 'Replied to contact request from: '.($contact ? "{$contact->name} ({$contact->email})" : "ID: $id"), ['subject' => $contact->subject ?? '', 'reply' => $request->reply], $businessId);
 
         // Send email to the user with the reply content
         try {
-            if ($contact && !empty($contact->email)) {
+            if ($contact && ! empty($contact->email)) {
                 $data = [
                     'name' => $contact->name,
                     'subject' => $contact->subject,
@@ -107,14 +109,14 @@ class ContactUsController extends Controller
 
                 \Illuminate\Support\Facades\Mail::to($contact->email)->send(
                     new \App\Mail\DailyMail(
-                        'Re: ' . $contact->subject . ' - ' . config('app.name'),
+                        'Re: '.$contact->subject.' - '.config('app.name'),
                         'emails.contact-reply',
                         $data
                     )
                 );
             }
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Failed to send contact reply email from business: ' . $e->getMessage());
+            \Illuminate\Support\Facades\Log::error('Failed to send contact reply email from business: '.$e->getMessage());
         }
 
         Session::flash('message', 'Reply sent successfully.');
@@ -135,7 +137,7 @@ class ContactUsController extends Controller
 
         Session::flash('message', 'Contact request deleted successfully.');
         Session::flash('icon', 'success');
+
         return redirect()->route('business.contacts');
     }
 }
-

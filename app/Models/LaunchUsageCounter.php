@@ -19,4 +19,3 @@ class LaunchUsageCounter extends Model
         'questions_used' => 'integer',
     ];
 }
-
