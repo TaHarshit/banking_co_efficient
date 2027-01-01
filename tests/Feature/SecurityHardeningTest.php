@@ -404,7 +404,7 @@ class SecurityHardeningTest extends TestCase
         $bankB->update(['mfa_secret' => $mfaSecret, 'mfa_enabled_at' => now()]);
 
         $secResp = $this->actingAs($bankB, 'business')
-            ->withSession(['mfa_verified_business' => $bankB->id])
+            ->withSession(['mfa_verified_business' => $bankB->id, 'business_role' => 'admin'])
             ->post('/business/skill-assessment/sections/store', [
                 'skill_assessment_exam_template_id' => $templateA->id,
                 'title' => 'Injected Section',
@@ -414,7 +414,7 @@ class SecurityHardeningTest extends TestCase
         $this->assertDatabaseMissing('skill_assessment_sections', ['title' => 'Injected Section']);
 
         $qResp = $this->actingAs($bankB, 'business')
-            ->withSession(['mfa_verified_business' => $bankB->id])
+            ->withSession(['mfa_verified_business' => $bankB->id, 'business_role' => 'admin'])
             ->post(route('business.skill-assessment.questions.store', $sectionA->id), [
                 'question_type' => 'open_text',
                 'question_text' => 'Cross-tenant injected question',
@@ -482,7 +482,7 @@ class SecurityHardeningTest extends TestCase
             ->assertStatus(405);
 
         $this->actingAs($business, 'business')
-            ->withSession(['mfa_verified_business' => $business->id])
+            ->withSession(['mfa_verified_business' => $business->id, 'business_role' => 'admin'])
             ->get('/business/sections/delete/1')
             ->assertStatus(405);
     }

@@ -89,10 +89,12 @@ class TotpMfaTest extends TestCase
         ]);
 
         $this->actingAs($business, 'business')
+            ->withSession(['business_role' => 'admin'])
             ->get(route('business.dashboard'))
             ->assertRedirect(route('business.mfa.setup'));
 
         $this->actingAs($business, 'business')
+            ->withSession(['business_role' => 'admin'])
             ->get(route('business.mfa.setup'))
             ->assertOk();
 
@@ -100,6 +102,7 @@ class TotpMfaTest extends TestCase
         $this->assertNotEmpty($pendingSecret);
 
         $this->actingAs($business, 'business')
+            ->withSession(['business_role' => 'admin'])
             ->post(route('business.mfa.setup.confirm'), ['code' => $totp->getCode($pendingSecret)])
             ->assertRedirect(route('business.dashboard'));
 
@@ -247,7 +250,7 @@ class TotpMfaTest extends TestCase
         ]);
 
         $this->actingAs($business, 'business')
-            ->withSession(['mfa_verified_business' => true])
+            ->withSession(['mfa_verified_business' => true, 'business_role' => 'admin'])
             ->post(route('business.managers.reset_mfa', ['id' => $manager->id]))
             ->assertRedirect(route('business.managers'));
 
@@ -286,11 +289,13 @@ class TotpMfaTest extends TestCase
         ]);
 
         $this->actingAs($business, 'business')
+            ->withSession(['business_role' => 'admin'])
             ->get(route('business.mfa.setup'))
             ->assertOk()
             ->assertSee(route('business.mfa.setup.skip'));
 
         $this->actingAs($business, 'business')
+            ->withSession(['business_role' => 'admin'])
             ->post(route('business.mfa.setup.skip'))
             ->assertRedirect(route('business.dashboard'));
 

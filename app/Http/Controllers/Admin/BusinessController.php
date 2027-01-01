@@ -128,8 +128,11 @@ class BusinessController extends Controller
             return redirect()->route('managebusinesses');
         }
 
-        // Store admin ID in session to allow returning
+        // Clear any prior manager session state and store admin impersonation + explicit admin role
+        Auth::guard('business_manager')->logout();
+        session()->forget(['manager_id', 'manager_name', 'manager_email', 'manager_department', 'mfa_verified_business', 'mfa_pending_secret_business']);
         session()->put('admin_impersonate_id', Auth::id());
+        session()->put('business_role', 'admin');
 
         // Login as business
         Auth::guard('business')->login($business);

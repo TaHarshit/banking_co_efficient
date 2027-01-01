@@ -268,6 +268,79 @@ if (! function_exists('logAdminActivity')) {
     }
 }
 
+if (! function_exists('syncRememberedBusinessSession')) {
+    /**
+     * Restore manager role metadata safely when a session is resumed via a Remember Me cookie.
+     */
+    function syncRememberedBusinessSession(): void
+    {
+        if (auth()->guard('business_manager')->check() && auth()->guard('business_manager')->viaRemember()) {
+            $manager = auth()->guard('business_manager')->user();
+            if ($manager) {
+                session([
+                    'business_role' => 'manager',
+                    'manager_id' => $manager->id,
+                    'manager_name' => $manager->name,
+                    'manager_email' => $manager->email,
+                    'manager_department' => $manager->department,
+                ]);
+            }
+        }
+    }
+}
+
+if (! function_exists('isBusinessManagerSession')) {
+    /**
+     * Determine whether the current business portal session belongs to a Bank Manager.
+     */
+    function isBusinessManagerSession(): bool
+    {
+        if (auth()->guard('business_manager')->check()) {
+            return true;
+        }
+
+        return auth()->guard('business')->check() && session('business_role') === 'manager';
+    }
+}
+
+if (! function_exists('currentBusinessManager')) {
+    /**
+     * Resolve the active BankManager model for the current session, if any.
+     */
+    function currentBusinessManager(): ?\App\Models\BankManager
+    {
+        if (auth()->guard('business_manager')->check()) {
+            return auth()->guard('business_manager')->user();
+        }
+
+        if (auth()->guard('business')->check() && session('business_role') === 'manager' && session('manager_id')) {
+            return \App\Models\BankManager::where('id', (int) session('manager_id'))
+                ->where('business_id', (int) auth()->guard('business')->id())
+                ->first();
+        }
+
+        return null;
+    }
+}
+
+if (! function_exists('currentBusiness')) {
+    /**
+     * Resolve the active Business tenant for either a Bank Admin or Bank Manager session.
+     */
+    function currentBusiness(): ?\App\Models\Business
+    {
+        if (auth()->guard('business_manager')->check()) {
+            return auth()->guard('business_manager')->user()?->business;
+        }
+
+        if (auth()->guard('business')->check()) {
+            return auth()->guard('business')->user();
+        }
+
+        return null;
+    }
+}
+
 if (! function_exists('logBusinessActivity')) {
     /**
      * Log business/bank activity strictly scoped to their business
@@ -282,16 +355,17 @@ if (! function_exists('logBusinessActivity')) {
     function logBusinessActivity($module, $action, $moduleId = null, $description = null, $data = null, $businessId = null)
     {
         try {
-            $business = auth()->guard('business')->user();
+            $business = currentBusiness();
             $targetBusinessId = $businessId ?? ($business ? $business->id : null);
 
             if (! $targetBusinessId) {
                 return;
             }
 
-            if (session('business_role') === 'manager' && session('manager_id')) {
-                $actorId = (int) session('manager_id');
-                $actorName = session('manager_name') ?: ($business ? $business->name : 'Bank Manager');
+            if (isBusinessManagerSession()) {
+                $manager = currentBusinessManager();
+                $actorId = $manager ? $manager->id : (session('manager_id') ? (int) session('manager_id') : null);
+                $actorName = $manager?->name ?: session('manager_name') ?: ($business ? $business->name : 'Bank Manager');
             } else {
                 $actorId = $business ? $business->id : null;
                 $actorName = $business ? $business->name : null;

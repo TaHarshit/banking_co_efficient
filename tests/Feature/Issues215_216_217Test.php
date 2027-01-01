@@ -93,10 +93,18 @@ class Issues215_216_217Test extends TestCase
             'status' => 1,
         ]);
 
-        $this->actingAs($business, 'business')
+        $manager = \App\Models\BankManager::create([
+            'business_id' => $business->id,
+            'name' => 'Alice Dupont',
+            'email' => 'alice.dupont@example.com',
+            'password' => Hash::make('ManagerPass123456!'),
+            'status' => 1,
+        ]);
+
+        $this->actingAs($manager, 'business_manager')
             ->withSession([
                 'business_role' => 'manager',
-                'manager_id' => 42,
+                'manager_id' => $manager->id,
                 'manager_name' => 'Alice Dupont',
                 'mfa_verified_business' => true,
             ])
@@ -111,7 +119,7 @@ class Issues215_216_217Test extends TestCase
 
         $log = BusinessActivityLog::latest('id')->first();
         $this->assertNotNull($log);
-        $this->assertSame(42, $log->actor_id);
+        $this->assertSame($manager->id, $log->actor_id);
         $this->assertSame('Alice Dupont', $log->actor_name);
         $this->assertSame('203.0.113.45', $log->ip_address);
     }

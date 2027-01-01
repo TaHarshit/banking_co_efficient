@@ -118,6 +118,17 @@
         <div class="row">
             <div class="col-lg-12">
                 @include('partials.messages')
+                @if ($errors->any())
+                    <div class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
+                        <i class="bi bi-exclamation-octagon me-1"></i>
+                        <ul class="mb-0 ps-3">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                @endif
 
                 <div class="card">
                     <div class="card-body">
@@ -294,11 +305,11 @@
                     <div class="modal-body">
                         <div class="mb-3">
                             <label class="form-label required">{{ __('messages.name') }} <span class="text-danger">*</span></label>
-                            <input type="text" name="name" class="form-control" required placeholder="e.g. John Doe">
+                            <input type="text" name="name" value="{{ old('name') }}" class="form-control" required placeholder="e.g. John Doe">
                         </div>
                         <div class="mb-3">
                             <label class="form-label required">{{ __('messages.email') }} <span class="text-danger">*</span></label>
-                            <input type="email" name="email" class="form-control" required placeholder="manager@bank.com">
+                            <input type="email" name="email" value="{{ old('email') }}" class="form-control" required placeholder="manager@bank.com">
                             <small class="text-muted">{{ __('messages.manager_login_email_hint') ?? 'This email will be used to log in at the Business portal.' }}</small>
                         </div>
                         <div class="alert alert-info py-2 small">
@@ -307,7 +318,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label">{{ __('messages.department') }}</label>
-                            <input type="text" name="department" list="departmentList" class="form-control" placeholder="e.g. Commercial Lending, Risk Assessment">
+                            <input type="text" name="department" value="{{ old('department') }}" list="departmentList" class="form-control" placeholder="e.g. Commercial Lending, Risk Assessment">
                             <datalist id="departmentList">
                                 @foreach ($departments as $dept)
                                     <option value="{{ $dept }}">
@@ -317,7 +328,7 @@
                         </div>
                         <div class="mb-3">
                             <label class="form-label">{{ __('messages.phone') ?? 'Phone Number' }}</label>
-                            <input type="text" name="phone" class="form-control" placeholder="+1 234 567 890">
+                            <input type="text" name="phone" value="{{ old('phone') }}" class="form-control" placeholder="+1 234 567 890">
                         </div>
                     </div>
                     <div class="modal-footer">

@@ -37,13 +37,15 @@ class AdminAuth
             return redirect()->route('login')->with('error', 'Your administrator account is inactive.');
         }
 
-        // Prevent business users from accessing admin panel
-        if (auth()->guard('business')->check()) {
-            if (session()->has('admin_impersonate_id')) {
-                session()->forget('admin_impersonate_id');
+        // Prevent business users or bank managers from accessing admin panel
+        if (auth()->guard('business')->check() || auth()->guard('business_manager')->check()) {
+            if (session()->has('admin_impersonate_id') && auth()->guard('business')->check() && ! auth()->guard('business_manager')->check()) {
+                session()->forget(['admin_impersonate_id', 'business_role']);
                 auth()->guard('business')->logout();
             } else {
+                session()->forget(['business_role', 'manager_id', 'manager_name', 'manager_email', 'manager_department', 'mfa_verified_business', 'mfa_pending_secret_business']);
                 auth()->guard('business')->logout();
+                auth()->guard('business_manager')->logout();
 
                 return redirect()->route('business.login')->with('error', 'Please use business login');
             }

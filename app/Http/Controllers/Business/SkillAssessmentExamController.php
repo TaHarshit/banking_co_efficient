@@ -3,24 +3,22 @@
 namespace App\Http\Controllers\Business;
 
 use App\Http\Controllers\Controller;
-use App\Models\BankManager;
 use App\Models\SkillAssessmentExam;
 use App\Models\SkillAssessmentExamAnswer;
 use App\Models\SkillAssessmentExamTemplate;
 use App\Models\SkillAssessmentSection;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class SkillAssessmentExamController extends Controller
 {
     private function getBusinessId(): int
     {
-        return (int) Auth::guard('business')->id();
+        return (int) (currentBusiness()?->id ?? 0);
     }
 
     private function isManager(): bool
     {
-        return session('business_role') === 'manager';
+        return isBusinessManagerSession();
     }
 
     /**
@@ -34,14 +32,12 @@ class SkillAssessmentExamController extends Controller
             return null;
         }
 
-        $managerId = (int) session('manager_id');
-        if ($managerId <= 0) {
+        $manager = currentBusinessManager();
+        if (! $manager || (int) $manager->business_id !== $businessId) {
             return [];
         }
 
-        $manager = BankManager::where('business_id', $businessId)->find($managerId);
-
-        return $manager ? $manager->assignedUserIds() : [];
+        return $manager->assignedUserIds();
     }
 
     /**

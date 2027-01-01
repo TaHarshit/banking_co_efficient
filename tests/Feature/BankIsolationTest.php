@@ -62,7 +62,7 @@ class BankIsolationTest extends TestCase
             'user_type' => '2',
         ]);
 
-        $session = ['mfa_verified_business' => true];
+        $session = ['mfa_verified_business' => true, 'business_role' => 'admin'];
 
         // Employees: Edit, Update, Delete
         $this->actingAs($bankA, 'business')->withSession($session)
@@ -170,7 +170,7 @@ class BankIsolationTest extends TestCase
             'score' => 0,
         ]);
 
-        $session = ['mfa_verified_business' => true];
+        $session = ['mfa_verified_business' => true, 'business_role' => 'admin'];
 
         $this->actingAs($bankA, 'business')->withSession($session)
             ->get(route('business.skill-assessment.exam-results.view', $examB->id))
@@ -227,7 +227,7 @@ class BankIsolationTest extends TestCase
             'status' => 'pending',
         ]);
 
-        $session = ['mfa_verified_business' => true];
+        $session = ['mfa_verified_business' => true, 'business_role' => 'admin'];
 
         // Sections: Edit, Store-by-ID overwrite, Delete
         $this->actingAs($bankA, 'business')->withSession($session)

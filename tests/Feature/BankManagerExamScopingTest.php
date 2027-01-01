@@ -50,7 +50,7 @@ class BankManagerExamScopingTest extends TestCase
     {
         return $this->actingAs($bank, 'business')->withSession([
             'mfa_verified_business' => true,
-            'business_role' => null,
+            'business_role' => 'admin',
             'manager_id' => null,
             'manager_name' => null,
             'manager_email' => null,

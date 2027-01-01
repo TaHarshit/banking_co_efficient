@@ -49,6 +49,10 @@ return [
             'driver' => 'session',
             'provider' => 'businesses',
         ],
+        'business_manager' => [
+            'driver' => 'session',
+            'provider' => 'bank_managers',
+        ],
     ],
 
     /*
@@ -77,6 +81,11 @@ return [
         'businesses' => [
             'driver' => 'eloquent',
             'model' => App\Models\Business::class,
+        ],
+
+        'bank_managers' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\BankManager::class,
         ],
 
         // 'users' => [

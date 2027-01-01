@@ -41,11 +41,16 @@
 </head>
 
 <body>
+    @php
+        $currentBusiness = currentBusiness();
+        $isManager = isBusinessManagerSession();
+        $isExplicitBankAdmin = ! $isManager && session('business_role') === 'admin';
+    @endphp
 
     <!-- ======= Header ======= -->
     <header id="header" class="header fixed-top d-flex align-items-center">
         <div class="d-flex align-items-center justify-content-between">
-            <a href="{{ session('business_role') === 'manager' ? route('business.skill-assessment.exam-results') : route('business.dashboard') }}" class="logo d-flex align-items-center">
+            <a href="{{ $isManager ? route('business.skill-assessment.exam-results') : route('business.dashboard') }}" class="logo d-flex align-items-center">
                 <img src="{{ url('assets/img/logo.png') }}" alt="">
             </a>
             <i class="bi bi-list toggle-sidebar-btn"></i>
@@ -102,41 +107,41 @@
                 <li class="nav-item dropdown pe-3">
                     <a class="nav-link nav-profile d-flex align-items-center pe-0" href="#"
                         data-bs-toggle="dropdown">
-                        @if (auth()->guard('business')->user()->logo &&
-                                Storage::exists('public/business_logos/' . auth()->guard('business')->user()->logo))
-                            <img src="{{ asset('storage/business_logos/' . auth()->guard('business')->user()->logo) }}"
+                        @if ($currentBusiness?->logo &&
+                                Storage::exists('public/business_logos/' . $currentBusiness->logo))
+                            <img src="{{ asset('storage/business_logos/' . $currentBusiness->logo) }}"
                                 alt="Profile" class="rounded-circle">
                         @else
                             <div
                                 style="width: 36px; height: 36px; background: #4154f1; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600;">
-                                {{ substr(auth()->guard('business')->user()->name, 0, 1) }}
+                                {{ substr($currentBusiness?->name ?? 'B', 0, 1) }}
                             </div>
                         @endif
                         <span class="d-none d-md-block dropdown-toggle ps-2">
-                            @if (session('business_role') === 'manager')
+                            @if ($isManager)
                                 {{ session('manager_name') }}
                                 <span class="badge bg-info text-dark ms-1" style="font-size: 11px;">{{ __('messages.bank_manager') ?? 'Manager' }}</span>
                             @else
-                                {{ auth()->guard('business')->user()->name }}
+                                {{ $currentBusiness?->name }}
                             @endif
                         </span>
                     </a>
 
                     <ul class="dropdown-menu dropdown-menu-end dropdown-menu-arrow profile">
                         <li class="dropdown-header">
-                            @if (session('business_role') === 'manager')
+                            @if ($isManager)
                                 <h6>{{ session('manager_name') }}</h6>
                                 <span>{{ session('manager_email') }}</span>
                                 @if (session('manager_department'))
                                     <small class="text-primary d-block fw-semibold"><i class="bi bi-building me-1"></i>{{ session('manager_department') }}</small>
                                 @endif
-                                <small class="text-muted d-block">{{ auth()->guard('business')->user()->name }}</small>
+                                <small class="text-muted d-block">{{ $currentBusiness?->name }}</small>
                             @else
-                                <h6>{{ auth()->guard('business')->user()->name }}</h6>
-                                <span>{{ auth()->guard('business')->user()->email }}</span>
+                                <h6>{{ $currentBusiness?->name }}</h6>
+                                <span>{{ $currentBusiness?->email }}</span>
                             @endif
                         </li>
-                        @if (session('business_role') !== 'manager')
+                        @if ($isExplicitBankAdmin)
                             <li>
                                 <hr class="dropdown-divider">
                             </li>
@@ -182,7 +187,7 @@
     <!-- ======= Sidebar ======= -->
     <aside id="sidebar" class="sidebar">
         <ul class="sidebar-nav" id="sidebar-nav">
-            @if (session('business_role') === 'manager')
+            @if ($isManager)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('business.skill-assessment.exam-results*') ? '' : 'collapsed' }}"
                         href="{{ route('business.skill-assessment.exam-results') }}">
@@ -190,7 +195,7 @@
                         <span>{{ __('messages.exam_results') ?? 'Exam Results' }}</span>
                     </a>
                 </li>
-            @else
+            @elseif ($isExplicitBankAdmin)
                 <li class="nav-item">
                     <a class="nav-link {{ request()->routeIs('business.dashboard') ? '' : 'collapsed' }}"
                         href="{{ route('business.dashboard') }}">
@@ -300,13 +305,13 @@
     </aside>
 
     <main id="main" class="main">
-        @if (session('business_role') === 'manager')
+        @if ($isManager)
             <div class="alert alert-info border-0 shadow-sm d-flex flex-wrap align-items-center justify-content-between mb-4 py-2 px-3 rounded-3"
                 style="background: #e0f2fe; color: #0369a1;">
                 <div class="d-flex align-items-center gap-2 mb-1 mb-md-0">
                     <span class="badge bg-info text-dark px-2 py-1"><i class="bi bi-person-badge me-1"></i>{{ __('messages.bank_manager_mode') ?? 'Manager Mode' }}</span>
                     <span class="fw-medium">
-                        {{ session('manager_name') }} &bull; {{ auth()->guard('business')->user()->name }}
+                        {{ session('manager_name') }} &bull; {{ $currentBusiness?->name }}
                         @if (session('manager_department'))
                             <span class="badge bg-light text-dark border ms-2"><i class="bi bi-building me-1"></i>{{ session('manager_department') }}</span>
                         @endif

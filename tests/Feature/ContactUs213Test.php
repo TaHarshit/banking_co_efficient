@@ -73,7 +73,7 @@ class ContactUs213Test extends TestCase
             'status' => 'pending',
         ]);
 
-        $session = ['mfa_verified_business' => true];
+        $session = ['mfa_verified_business' => true, 'business_role' => 'admin'];
 
         // Business sends a message to NegoMaster
         $this->actingAs($bank, 'business')->withSession($session)

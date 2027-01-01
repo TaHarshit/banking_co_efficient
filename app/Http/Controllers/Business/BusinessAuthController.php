@@ -105,12 +105,20 @@ class BusinessAuthController extends Controller
 
     public function ShowLoginForm()
     {
+        syncRememberedBusinessSession();
+
+        if (Auth::guard('business_manager')->check()) {
+            return redirect()->route('business.skill-assessment.exam-results');
+        }
+
         if (Auth::guard('business')->check()) {
             if (session('business_role') === 'manager') {
                 return redirect()->route('business.skill-assessment.exam-results');
             }
 
-            return redirect()->route('business.dashboard');
+            if (session('business_role') === 'admin') {
+                return redirect()->route('business.dashboard');
+            }
         }
 
         return view('business.login');
@@ -149,11 +157,13 @@ class BusinessAuthController extends Controller
             'password' => 'required',
         ]);
 
-        $remember = $request->has('remember_me');
+        $remember = $request->boolean('remember_me');
         $result = $this->BusinessCls->Login($request->email, $request->password, $remember);
 
         if ($result['success']) {
-            if (session('business_role') === 'manager') {
+            $request->session()->regenerate();
+
+            if (isBusinessManagerSession()) {
                 return redirect()->route('business.skill-assessment.exam-results');
             }
 
@@ -162,13 +172,14 @@ class BusinessAuthController extends Controller
             Session::flash('message', $result['message']);
             Session::flash('icon', 'error');
 
-            return back()->withInput();
+            return back()->withInput($request->except('password'));
         }
     }
 
     public function Logout()
     {
         session()->forget(['business_role', 'manager_id', 'manager_name', 'manager_email', 'manager_department', 'mfa_verified_business', 'mfa_pending_secret_business']);
+        Auth::guard('business_manager')->logout();
 
         if (Session::has('admin_impersonate_id')) {
             $adminId = Session::pull('admin_impersonate_id');
@@ -190,7 +201,8 @@ class BusinessAuthController extends Controller
 
     public function LeaveImpersonate()
     {
-        session()->forget(['business_role', 'manager_id', 'manager_name', 'manager_email', 'manager_department']);
+        session()->forget(['business_role', 'manager_id', 'manager_name', 'manager_email', 'manager_department', 'mfa_verified_business', 'mfa_pending_secret_business']);
+        Auth::guard('business_manager')->logout();
 
         if (Session::has('admin_impersonate_id')) {
             $adminId = Session::pull('admin_impersonate_id');

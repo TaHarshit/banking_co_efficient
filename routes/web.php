@@ -13,8 +13,20 @@ Route::controller(BusinessAuthController::class)->group(function () {
 
 // Redirect /business to dashboard if authenticated, or login
 Route::get('/business', function () {
+    syncRememberedBusinessSession();
+
+    if (auth()->guard('business_manager')->check()) {
+        return redirect()->route('business.skill-assessment.exam-results');
+    }
+
     if (auth()->guard('business')->check()) {
-        return redirect()->route('business.dashboard');
+        if (session('business_role') === 'manager') {
+            return redirect()->route('business.skill-assessment.exam-results');
+        }
+
+        if (session('business_role') === 'admin') {
+            return redirect()->route('business.dashboard');
+        }
     }
 
     return redirect()->route('business.login');

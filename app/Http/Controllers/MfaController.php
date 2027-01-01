@@ -223,15 +223,27 @@ class MfaController extends Controller
             return ['admin', $user, $user?->email ?? 'admin'];
         }
 
-        if (session('business_role') === 'manager' && session('manager_id')) {
-            $manager = BankManager::find(session('manager_id'));
+        if (Auth::guard('business_manager')->check()) {
+            $manager = Auth::guard('business_manager')->user();
 
             return ['business', $manager, $manager?->email ?? 'manager'];
         }
 
-        $business = Auth::guard('business')->user();
+        if (Auth::guard('business')->check()) {
+            $business = Auth::guard('business')->user();
 
-        return ['business', $business, $business?->email ?? 'business'];
+            if (session('business_role') === 'manager' && session('manager_id')) {
+                $manager = BankManager::where('business_id', $business->id)->find((int) session('manager_id'));
+
+                return ['business', $manager, $manager?->email ?? 'manager'];
+            }
+
+            if (session('business_role') === 'admin') {
+                return ['business', $business, $business?->email ?? 'business'];
+            }
+        }
+
+        return ['business', null, 'business'];
     }
 
     private function defaultDashboardRoute(string $context): string
@@ -240,7 +252,7 @@ class MfaController extends Controller
             return route('dashboard');
         }
 
-        if (session('business_role') === 'manager') {
+        if (isBusinessManagerSession()) {
             return route('business.skill-assessment.exam-results');
         }
 

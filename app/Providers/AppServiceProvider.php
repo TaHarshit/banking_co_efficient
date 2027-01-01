@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('mfa', function (Request $request) {
-            $actorKey = auth()->id() ?: auth()->guard('business')->id() ?: $request->ip();
+            $actorKey = auth()->id() ?: auth()->guard('business')->id() ?: auth()->guard('business_manager')->id() ?: $request->ip();
 
             return Limit::perMinute(10)->by((string) $actorKey.'|'.$request->ip());
         });

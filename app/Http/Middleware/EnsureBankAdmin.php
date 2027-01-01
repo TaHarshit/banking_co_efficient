@@ -18,7 +18,12 @@ class EnsureBankAdmin
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (session('business_role') === 'manager') {
+        if (
+            auth()->guard('business_manager')->check()
+            || ! auth()->guard('business')->check()
+            || session('business_role') !== 'admin'
+            || session()->has('manager_id')
+        ) {
             Session::flash('message', __('messages.access_restricted_admin_only') ?? 'Access restricted to Bank Administrators.');
             Session::flash('icon', 'warning');
 
@@ -29,7 +34,11 @@ class EnsureBankAdmin
                 ], 403);
             }
 
-            return redirect()->route('business.skill-assessment.exam-results');
+            if (isBusinessManagerSession()) {
+                return redirect()->route('business.skill-assessment.exam-results');
+            }
+
+            return redirect()->route('business.login');
         }
 
         return $next($request);

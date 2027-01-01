@@ -81,6 +81,10 @@ class BankManagerController extends Controller
     {
         $businessId = $this->getBusinessId();
 
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+        ]);
+
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:bank_managers,email',
@@ -124,6 +128,10 @@ class BankManagerController extends Controller
     {
         $businessId = $this->getBusinessId();
         $manager = BankManager::where('business_id', $businessId)->findOrFail($id);
+
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+        ]);
 
         $request->validate([
             'name' => 'required|string|max:255',

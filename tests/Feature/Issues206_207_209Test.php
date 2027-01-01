@@ -103,7 +103,7 @@ class Issues206_207_209Test extends TestCase
         ]);
 
         $this->actingAs($business, 'business')
-            ->withSession(['mfa_verified_business' => true])
+            ->withSession(['mfa_verified_business' => true, 'business_role' => 'admin'])
             ->post(route('business.managers.store'), [
                 'name' => 'Manager 209',
                 'email' => 'manager209@example.com',
