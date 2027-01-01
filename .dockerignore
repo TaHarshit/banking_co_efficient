@@ -13,6 +13,9 @@ harshitData/
 
 # Local configuration and logs
 .env
+api-log/
+public/api-log/
+public/public/
 storage/*.key
 storage/logs/*.log
 storage/framework/cache/data/*

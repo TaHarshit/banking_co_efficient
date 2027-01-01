@@ -537,6 +537,14 @@ class SecurityHardeningTest extends TestCase
         $this->assertDirectoryDoesNotExist(base_path('api-log'));
         $this->assertDirectoryDoesNotExist(public_path('api-log'));
 
+        $nginxConf = file_get_contents(base_path('docker-compose/nginx/laravel.conf'));
+        $this->assertIsString($nginxConf);
+        $this->assertStringContainsString('location ~* ^/(?:api-log|public/api-log)(?:/|$)', $nginxConf);
+
+        $htaccess = file_get_contents(public_path('.htaccess'));
+        $this->assertIsString($htaccess);
+        $this->assertStringContainsString('RewriteRule ^(?:public/)?api-log(?:/|$) - [F,L,NC]', $htaccess);
+
         $serverPy = file_get_contents(base_path('pdf_service/api/server.py'));
         $this->assertIsString($serverPy);
         $this->assertStringContainsString('enforce_service_token', $serverPy);

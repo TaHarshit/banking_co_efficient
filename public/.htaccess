@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Block any legacy api-log paths even if Apache/Laragon is used
+    RewriteRule ^(?:public/)?api-log(?:/|$) - [F,L,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
