@@ -96,26 +96,13 @@ if (! function_exists('sanitizeSpreadsheetCell')) {
 }
 
 if (! function_exists('addLog')) {
-    function addLog($request = '', $response = '')
+    /**
+     * Legacy API HTML/request logger — intentionally disabled so API requests
+     * never create api-log directories, HTML files, or PII log bloat.
+     */
+    function addLog($request = '', $response = ''): void
     {
-        if (! $request instanceof \Illuminate\Http\Request) {
-            $request = request();
-        }
-
-        $statusCode = is_array($response) ? (int) ($response['code'] ?? 200) : 200;
-        // Prevent unauthenticated probe floods from filling logs
-        if (! auth()->guard('api')->check() && in_array($statusCode, [400, 401, 403], true)) {
-            return;
-        }
-
-        \Illuminate\Support\Facades\Log::channel('daily')->info('API Audit Log', [
-            'method' => $request->method(),
-            'path' => $request->path(),
-            'status' => $statusCode,
-            'user_id' => auth()->guard('api')->id(),
-            'query' => redactSensitiveData($request->query()),
-            'headers' => redactSensitiveData(collect($request->headers->all())->only(['platform', 'accept-language', 'content-type'])->toArray()),
-        ]);
+        // Intentionally disabled.
     }
 }
 
@@ -214,7 +201,6 @@ if (! function_exists('get_response')) {
     {
         $code = $response['code'];
         unset($response['code']);
-        addLog($request, $response);
 
         return response($response, $code);
     }

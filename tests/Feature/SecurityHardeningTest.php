@@ -524,9 +524,18 @@ class SecurityHardeningTest extends TestCase
             ->assertSessionHasErrors('code');
 
         $this->assertFileDoesNotExist(public_path('check-queue.php'));
+        $this->assertDirectoryDoesNotExist(base_path('api-log'));
         $this->assertDirectoryDoesNotExist(public_path('api-log'));
+        $this->assertDirectoryDoesNotExist(public_path('public/api-log'));
         $this->assertFileDoesNotExist(base_path('pdf_service/.env'));
         $this->assertFileDoesNotExist(storage_path('certs/apple/SubscriptionKey_FJ64M36X23.p8'));
+
+        // API logging must be completely disabled (no api-log folders or HTML logs created)
+        \Illuminate\Support\Facades\Log::shouldReceive('channel')->never();
+        addLog(request(), ['code' => 200, 'message' => 'ok']);
+        get_response(request(), ['code' => 200, 'message' => 'ok']);
+        $this->assertDirectoryDoesNotExist(base_path('api-log'));
+        $this->assertDirectoryDoesNotExist(public_path('api-log'));
 
         $serverPy = file_get_contents(base_path('pdf_service/api/server.py'));
         $this->assertIsString($serverPy);
